@@ -1,0 +1,106 @@
+{
+  "benchmark": {
+    "id": "phase1_strict_loco_seqrc_rescaled",
+    "source_h5": "data/processed/joint_v7_seq.h5",
+    "split_dir": "data/processed/splits/phase1_strict_loco_seqrc",
+    "heldout_cell_lines": [
+      "H1-hESC",
+      "GM12878",
+      "IMR-90",
+      "K562"
+    ],
+    "val_chroms": [
+      "chr8"
+    ],
+    "test_chroms": [
+      "chr11",
+      "chr16",
+      "chr22"
+    ],
+    "sequence_features": [
+      "SEQ_A",
+      "SEQ_C",
+      "SEQ_G",
+      "SEQ_T",
+      "SEQ_CPG"
+    ],
+    "model": {
+      "architecture": "Phase1FiLMBaseline",
+      "hidden_dim": 384,
+      "n_heads": 6,
+      "n_layers": 4,
+      "dropout": 0.15,
+      "per_signal_channels": 48,
+      "cell_embedding_dim": 16,
+      "use_cell_film": false
+    },
+    "training": {
+      "seed": 42,
+      "batch_size": 256,
+      "lr": 0.0003,
+      "weight_decay": 0.0001,
+      "max_epochs": 60,
+      "patience": 6,
+      "huber_delta": 0.5,
+      "pearson_weight": 0.5,
+      "warmup_epochs": 2,
+      "ema_decay": 0.999,
+      "num_workers": 0,
+      "pin_memory": true,
+      "input_clip_value": 5.0,
+      "amp": false,
+      "grad_clip_norm": 0.5,
+      "adam_eps": 1e-06,
+      "adam_amsgrad": true,
+      "reverse_complement_aug": true,
+      "reverse_complement_prob": 0.5
+    },
+    "normalization": "fold_specific_train_cell_scalers"
+  },
+  "folds": [
+    {
+      "heldout": "H1-hESC",
+      "phase_config": "configs/strict_loco_rescaled/phase1_strict_loco_seqrc_rescaled_h1hesc.yaml",
+      "counts": {
+        "train": 712852,
+        "val": 41852,
+        "test_id": 69796,
+        "test_loco": 22732,
+        "ignored": 248598
+      }
+    },
+    {
+      "heldout": "GM12878",
+      "phase_config": "configs/strict_loco_rescaled/phase1_strict_loco_seqrc_rescaled_gm12878.yaml",
+      "counts": {
+        "train": 709685,
+        "val": 41830,
+        "test_id": 69307,
+        "test_loco": 23221,
+        "ignored": 251787
+      }
+    },
+    {
+      "heldout": "IMR-90",
+      "phase_config": "configs/strict_loco_rescaled/phase1_strict_loco_seqrc_rescaled_imr90.yaml",
+      "counts": {
+        "train": 710841,
+        "val": 41859,
+        "test_id": 69438,
+        "test_loco": 23090,
+        "ignored": 250602
+      }
+    },
+    {
+      "heldout": "K562",
+      "phase_config": "configs/strict_loco_rescaled/phase1_strict_loco_seqrc_rescaled_k562.yaml",
+      "counts": {
+        "train": 709260,
+        "val": 41727,
+        "test_id": 69043,
+        "test_loco": 23485,
+        "ignored": 252315
+      }
+    }
+  ]
+}

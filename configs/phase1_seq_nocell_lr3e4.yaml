@@ -1,0 +1,47 @@
+experiment:
+  id: phase1_seq_nocell_lr3e4
+
+sequence_features:
+  enabled: true
+  active:
+    - SEQ_A
+    - SEQ_C
+    - SEQ_G
+    - SEQ_T
+    - SEQ_CPG
+
+model:
+  architecture: Phase1FiLMBaseline
+  hidden_dim: 512
+  n_heads: 8
+  n_layers: 5
+  dropout: 0.15
+  per_signal_channels: 64
+  cell_embedding_dim: 16
+  use_cell_film: false
+
+training:
+  seed: 42
+  batch_size: 192
+  lr: 0.0003
+  weight_decay: 0.0001
+  max_epochs: 80
+  patience: 10
+  huber_delta: 0.5
+  pearson_weight: 0.5
+  warmup_epochs: 2
+  ema_decay: 0.999
+  num_workers: 0
+  pin_memory: true
+  input_clip_value: 5.0
+  amp: false
+  grad_clip_norm: 0.5
+  adam_eps: 0.000001
+  adam_amsgrad: true
+
+paths:
+  joint_h5: data/processed/joint_v7_seq.h5
+  processed_stats: data/processed/joint_v7_seq_stats.json
+  run_dir: results/logs/phase1_seq_nocell_lr3e4
+  weight_dir: weights/phase1/seq_nocell_lr3e4
+  config_record: weights/phase1/seq_nocell_lr3e4/config.json

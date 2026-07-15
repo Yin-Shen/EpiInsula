@@ -1,0 +1,53 @@
+# Few-shot cross-cell adaptation config (DeepIS cross-cell transfer v2).
+# Consumed by mapping_transfer/fewshot_adapt.py.
+# Support set = target cell labels on TRAIN chromosomes (sampled by fraction).
+# Query set   = target cell labels on TEST chromosomes (chr11/16/22), fixed, never mixed.
+experiment:
+  id: fewshot_adapter
+
+data:
+  clip: 5.0
+  include_donor_std: true
+
+# backbone must match the residual LOCO checkpoint being adapted
+model:
+  type: residual
+  backbone:
+    hidden: 384
+    n_heads: 6
+    n_layers: 4
+    dropout: 0.15
+    per_signal_channels: 44
+    use_positional_encoding: true
+    coarse_attention_mode: full
+    include_center_token: true
+    max_position_tokens: 512
+
+fewshot:
+  modes: [zero_shot, head_only, adapter, lora, full_finetune]
+  fractions: [0.0, 0.005, 0.01, 0.02, 0.05, 0.10, 0.25]
+  adapter_bottleneck: 32
+  lora_rank: 4
+  lora_alpha: 8.0
+  lora_ranks: [2, 4, 8]      # swept for the 'lora' mode
+  epochs: 40
+  patience: 8
+  lr: 0.001
+  weight_decay: 0.0001
+  batch_size: 256
+  warmup_epochs: 2
+
+targets: [h1hesc, gm12878, imr90, k562]
+seeds: [42, 43, 44, 45, 46]
+
+# checkpoint pattern for the source-trained LOCO model per target/seed.
+# {target} and {seed} are substituted; falls back to seed 42 if a per-seed ckpt is absent.
+checkpoint_pattern: weights/transfer_v2/residual_loco_{target}_seed{seed}/best.pt
+checkpoint_fallback_seed: 42
+
+debug:
+  max_per_chrom: 512
+  epochs: 2
+  fractions: [0.0, 0.05]
+  modes: [zero_shot, head_only, adapter, lora, full_finetune]
+  seeds: [42]

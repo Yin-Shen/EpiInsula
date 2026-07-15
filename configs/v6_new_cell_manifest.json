@@ -1,0 +1,380 @@
+{
+  "GM12878": {
+    "ATAC-seq": {
+      "accession": "ENCFF603BJO",
+      "download_url": "https://www.encodeproject.org/files/ENCFF603BJO/@@download/ENCFF603BJO.bigWig",
+      "md5": "7729f7175175ba9a0fd08222b1800b7b",
+      "file_size": 4205450923,
+      "dataset_accession": "ENCSR637XSC",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2,
+        3
+      ],
+      "experiment": "ENCSR637XSC"
+    },
+    "CTCF": {
+      "accession": "ENCFF734CUT",
+      "download_url": "https://www.encodeproject.org/files/ENCFF734CUT/@@download/ENCFF734CUT.bigWig",
+      "md5": "b68aeffbebeae3d03e734b51f43c0cb8",
+      "file_size": 373129894,
+      "dataset_accession": "ENCSR000AKB",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR000AKB"
+    },
+    "H3K4me1": {
+      "accession": "ENCFF564KBE",
+      "download_url": "https://www.encodeproject.org/files/ENCFF564KBE/@@download/ENCFF564KBE.bigWig",
+      "md5": "e9220caa09ae9faf57846163bfbb1c87",
+      "file_size": 534534735,
+      "dataset_accession": "ENCSR000AKF",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR000AKF"
+    },
+    "H3K4me3": {
+      "accession": "ENCFF287HAO",
+      "download_url": "https://www.encodeproject.org/files/ENCFF287HAO/@@download/ENCFF287HAO.bigWig",
+      "md5": "275941db51969c8728538b38d09a8751",
+      "file_size": 2104915358,
+      "dataset_accession": "ENCSR057BWO",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR057BWO"
+    },
+    "H3K27ac": {
+      "accession": "ENCFF469WVA",
+      "download_url": "https://www.encodeproject.org/files/ENCFF469WVA/@@download/ENCFF469WVA.bigWig",
+      "md5": "8dd4ff50d61a6901aa31453a26a31ccd",
+      "file_size": 189946414,
+      "dataset_accession": "ENCSR000AKC",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR000AKC"
+    },
+    "IS": {
+      "accession": "4DNFIUNXO8CU",
+      "md5": "7a6128fa1270a9a01922dc431e2111e5",
+      "file_size": 8541774,
+      "open_data_url": "https://4dn-open-data-public.s3.amazonaws.com/fourfront-webprod/wfoutput/dd556290-6f65-4c93-8c31-64467d494fe0/4DNFIUNXO8CU.bw",
+      "download_url": "https://data.4dnucleome.org/files-processed/4DNFIUNXO8CU/@@download/4DNFIUNXO8CU.bw",
+      "biosource": "GM12878",
+      "assay_info": "DpnII",
+      "replicate_info": "merged replicates",
+      "dataset": "Hi-C on GM12878 cells - protocol variations",
+      "genome_assembly": "GRCh38"
+    },
+    "_meta": {
+      "biosource_description": "B-lymphoblastoid cell line, female, Tier 1 / 4DN Tier 1 Hi-C",
+      "cell_type": "Lymphoblastoid (immortalized B-cell)",
+      "lineage": "hematopoietic / immune"
+    }
+  },
+  "IMR-90": {
+    "ATAC-seq": {
+      "accession": "ENCFF282RNO",
+      "download_url": "https://www.encodeproject.org/files/ENCFF282RNO/@@download/ENCFF282RNO.bigWig",
+      "md5": "2357c7ad34b5d457355d9785fd856d38",
+      "file_size": 1115854204,
+      "dataset_accession": "ENCSR200OML",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR200OML"
+    },
+    "CTCF": {
+      "accession": "ENCFF105FHL",
+      "download_url": "https://www.encodeproject.org/files/ENCFF105FHL/@@download/ENCFF105FHL.bigWig",
+      "md5": "5523f7dec764fcd02114b8be1acdd1e9",
+      "file_size": 708338697,
+      "dataset_accession": "ENCSR000EFI",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR000EFI"
+    },
+    "H3K4me1": {
+      "accession": "ENCFF221MJG",
+      "download_url": "https://www.encodeproject.org/files/ENCFF221MJG/@@download/ENCFF221MJG.bigWig",
+      "md5": "29060e98579e886c68e39aa0987a4208",
+      "file_size": 714138384,
+      "dataset_accession": "ENCSR831JSP",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR831JSP"
+    },
+    "H3K4me3": {
+      "accession": "ENCFF376ZIM",
+      "download_url": "https://www.encodeproject.org/files/ENCFF376ZIM/@@download/ENCFF376ZIM.bigWig",
+      "md5": "fc2a0f0e187d9f3540a2074845a08ef9",
+      "file_size": 259902064,
+      "dataset_accession": "ENCSR087PFU",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR087PFU"
+    },
+    "H3K27ac": {
+      "accession": "ENCFF699OAR",
+      "download_url": "https://www.encodeproject.org/files/ENCFF699OAR/@@download/ENCFF699OAR.bigWig",
+      "md5": "776b2067439cdaeeab41f5a7958f5a76",
+      "file_size": 486562496,
+      "dataset_accession": "ENCSR002YRE",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR002YRE"
+    },
+    "IS": {
+      "accession": "4DNFIZFI8U3R",
+      "md5": "b14c2d70a8e9cb0e13bf48bd3b94df78",
+      "file_size": 8478934,
+      "open_data_url": "https://4dn-open-data-public.s3.amazonaws.com/fourfront-webprod/wfoutput/1ca0f83d-40e0-4f69-a187-e4ef2983d7b3/4DNFIZFI8U3R.bw",
+      "download_url": "https://data.4dnucleome.org/files-processed/4DNFIZFI8U3R/@@download/4DNFIZFI8U3R.bw",
+      "biosource": "IMR-90",
+      "assay_info": "MboI",
+      "replicate_info": "merged replicates",
+      "dataset": "Hi-C on IMR-90",
+      "genome_assembly": "GRCh38"
+    },
+    "_meta": {
+      "biosource_description": "IMR-90 fetal lung fibroblast, female, ENCODE reference",
+      "cell_type": "Fibroblast (fetal lung)",
+      "lineage": "mesenchymal / fibroblast"
+    }
+  },
+  "HCT116": {
+    "ATAC-seq": {
+      "accession": "ENCFF378TIG",
+      "download_url": "https://www.encodeproject.org/files/ENCFF378TIG/@@download/ENCFF378TIG.bigWig",
+      "md5": "a80c6c9a777b73c80af27c14bcddbcb0",
+      "file_size": 1276797077,
+      "dataset_accession": "ENCSR998BBI",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR998BBI"
+    },
+    "CTCF": {
+      "accession": "ENCFF368QGT",
+      "download_url": "https://www.encodeproject.org/files/ENCFF368QGT/@@download/ENCFF368QGT.bigWig",
+      "md5": "a771099f4ec180284b510214001fe4e9",
+      "file_size": 836194517,
+      "dataset_accession": "ENCSR048RGR",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1
+      ],
+      "experiment": "ENCSR048RGR"
+    },
+    "H3K4me1": {
+      "accession": "ENCFF239FXT",
+      "download_url": "https://www.encodeproject.org/files/ENCFF239FXT/@@download/ENCFF239FXT.bigWig",
+      "md5": "fd9e3263e24ee00291ca979494e6975c",
+      "file_size": 1849306873,
+      "dataset_accession": "ENCSR161MXP",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR161MXP"
+    },
+    "H3K4me3": {
+      "accession": "ENCFF649ZLF",
+      "download_url": "https://www.encodeproject.org/files/ENCFF649ZLF/@@download/ENCFF649ZLF.bigWig",
+      "md5": "967b6ecb72963a17056f89785314fb9b",
+      "file_size": 1275141431,
+      "dataset_accession": "ENCSR333OPW",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR333OPW"
+    },
+    "H3K27ac": {
+      "accession": "ENCFF787LMI",
+      "download_url": "https://www.encodeproject.org/files/ENCFF787LMI/@@download/ENCFF787LMI.bigWig",
+      "md5": "e281319043a54d62f4424c5c84f7b183",
+      "file_size": 1128556242,
+      "dataset_accession": "ENCSR661KMA",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR661KMA"
+    },
+    "IS": {
+      "accession": "4DNFIJEKQNY9",
+      "md5": "0c339d0438727446ba011689bcf35a1b",
+      "file_size": 8413957,
+      "open_data_url": "https://4dn-open-data-public.s3.amazonaws.com/fourfront-webprod/wfoutput/cc9b6459-4116-4b17-962c-9967da61f6dc/4DNFIJEKQNY9.bw",
+      "download_url": "https://data.4dnucleome.org/files-processed/4DNFIJEKQNY9/@@download/4DNFIJEKQNY9.bw",
+      "biosource": "HCT116 with Crispr generated mClover and AID-tagged RAD21",
+      "assay_info": "MboI",
+      "replicate_info": "merged replicates",
+      "dataset": "Hi-C on RAD21-AID tagged HCT-116",
+      "genome_assembly": "GRCh38"
+    },
+    "_meta": {
+      "biosource_description": "Colorectal carcinoma, male, Tier 2",
+      "cell_type": "Epithelial / carcinoma (colon)",
+      "lineage": "epithelial / colon cancer"
+    }
+  },
+  "K562": {
+    "ATAC-seq": {
+      "accession": "ENCFF754EAC",
+      "download_url": "https://www.encodeproject.org/files/ENCFF754EAC/@@download/ENCFF754EAC.bigWig",
+      "md5": "bf61985c545b61370f8004fada805109",
+      "file_size": 1152541890,
+      "dataset_accession": "ENCSR483RKN",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR483RKN"
+    },
+    "CTCF": {
+      "accession": "ENCFF979PWH",
+      "download_url": "https://www.encodeproject.org/files/ENCFF979PWH/@@download/ENCFF979PWH.bigWig",
+      "md5": "4a1da9d7819bc622c27cd60950d28abb",
+      "file_size": 502671302,
+      "dataset_accession": "ENCSR000AKO",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR000AKO"
+    },
+    "H3K4me1": {
+      "accession": "ENCFF607SUJ",
+      "download_url": "https://www.encodeproject.org/files/ENCFF607SUJ/@@download/ENCFF607SUJ.bigWig",
+      "md5": "cae748ab79605c71e659f05c871e187b",
+      "file_size": 1398568995,
+      "dataset_accession": "ENCSR000AKS",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2,
+        3
+      ],
+      "experiment": "ENCSR000AKS"
+    },
+    "H3K4me3": {
+      "accession": "ENCFF253TOF",
+      "download_url": "https://www.encodeproject.org/files/ENCFF253TOF/@@download/ENCFF253TOF.bigWig",
+      "md5": "2bf6f3904a5d1a23828fc38edb509497",
+      "file_size": 1109764853,
+      "dataset_accession": "ENCSR668LDD",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2
+      ],
+      "experiment": "ENCSR668LDD"
+    },
+    "H3K27ac": {
+      "accession": "ENCFF381NDD",
+      "download_url": "https://www.encodeproject.org/files/ENCFF381NDD/@@download/ENCFF381NDD.bigWig",
+      "md5": "f4d6c7f5a2940fddc57929ca8d71d84d",
+      "file_size": 1511112441,
+      "dataset_accession": "ENCSR000AKP",
+      "preferred_default": false,
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "biological_replicates": [
+        1,
+        2,
+        3
+      ],
+      "experiment": "ENCSR000AKP"
+    },
+    "IS": {
+      "accession": "4DNFIXU7QLG6",
+      "md5": "f87cf5f400062f4049f962e38c324262",
+      "file_size": 8542003,
+      "open_data_url": "https://4dn-open-data-public.s3.amazonaws.com/fourfront-webprod/wfoutput/e6af9802-c6b9-4db7-bb1f-7a8070c931a0/4DNFIXU7QLG6.bw",
+      "download_url": "https://data.4dnucleome.org/files-processed/4DNFIXU7QLG6/@@download/4DNFIXU7QLG6.bw",
+      "biosource": "K562",
+      "assay_info": "MboI",
+      "replicate_info": "merged replicates",
+      "dataset": "Hi-C on K562",
+      "genome_assembly": "GRCh38"
+    },
+    "_meta": {
+      "biosource_description": "Chronic myeloid leukemia, female, Tier 2",
+      "cell_type": "Lymphoblast (myelogenous leukemia)",
+      "lineage": "hematopoietic / leukemia"
+    }
+  }
+}

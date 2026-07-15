@@ -1,0 +1,87 @@
+{
+  "benchmark": {
+    "id": "v8_singlecell_posfull_val21_weak",
+    "source_h5": "data/processed/joint_v8_source_seq.h5",
+    "source_stats": "data/processed/joint_v8_source_seq_stats.json",
+    "source_cell_lines": [
+      "H1-hESC",
+      "GM12878"
+    ],
+    "val_chroms": [
+      "chr21"
+    ],
+    "test_chroms": [
+      "chr11",
+      "chr16",
+      "chr22"
+    ],
+    "model": {
+      "architecture": "Phase1FiLMBaseline",
+      "hidden_dim": 384,
+      "n_heads": 6,
+      "n_layers": 4,
+      "dropout": 0.15,
+      "per_signal_channels": 48,
+      "cell_embedding_dim": 16,
+      "use_cell_film": false,
+      "use_positional_encoding": true,
+      "coarse_attention_mode": "full",
+      "include_center_token": true,
+      "max_position_tokens": 512
+    },
+    "training": {
+      "seed": 42,
+      "batch_size": 256,
+      "lr": 0.0003,
+      "weight_decay": 0.0001,
+      "max_epochs": 60,
+      "patience": 6,
+      "huber_delta": 0.5,
+      "pearson_weight": 0.5,
+      "warmup_epochs": 2,
+      "ema_decay": 0.999,
+      "num_workers": 0,
+      "pin_memory": true,
+      "input_clip_value": 5.0,
+      "amp": false,
+      "grad_clip_norm": 0.5,
+      "adam_eps": 1e-06,
+      "adam_amsgrad": true,
+      "reverse_complement_aug": true,
+      "reverse_complement_prob": 0.5
+    },
+    "hypothesis": "Use chr21 for validation and return chr8 to training to test whether validation chromosome choice limits weak-cell performance.",
+    "go_signal": "Cell test_id Pearson improves by at least 0.02 over current best.",
+    "kill_signal": "Cell test_id Pearson fails to improve over current best."
+  },
+  "folds": [
+    {
+      "source": "H1-hESC",
+      "phase_config": "configs/v8_singlecell/posfull_val21_weak/v8_singlecell_posfull_val21_weak_h1hesc.yaml",
+      "counts": {
+        "train": 245476,
+        "val": 3122,
+        "test_id": 22732,
+        "test_loco": 69796,
+        "ignored": 754704
+      },
+      "val_chroms": [
+        "chr21"
+      ]
+    },
+    {
+      "source": "GM12878",
+      "phase_config": "configs/v8_singlecell/posfull_val21_weak/v8_singlecell_posfull_val21_weak_gm12878.yaml",
+      "counts": {
+        "train": 248580,
+        "val": 3207,
+        "test_id": 23221,
+        "test_loco": 69307,
+        "ignored": 751515
+      },
+      "val_chroms": [
+        "chr21"
+      ]
+    }
+  ]
+}

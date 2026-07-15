@@ -1,0 +1,53 @@
+# Revision experiment family (a): DEEP BASELINES
+# Sequence-model baselines against the reference dilated-CNN, same data / loss /
+# optimizer / split as every other DeepIS-Direct run. STRICT per-cell (one cell
+# per run). NOT run yet -- fully specified here so the GPU job is reproducible.
+family: deep_baselines
+entrypoint: scripts/deepis_direct/train_backbone.py
+runner_script: scripts/deepis_direct/run_deep_baselines.sh
+
+# 4 backbones x 4 cells x 3 seeds = 48 runs.
+grid:
+  backbones: [tcn, mlp]
+  cells:     [h1hesc, gm12878, imr90, k562]
+  seeds:     [42, 13, 99]
+n_runs: 24
+est_minutes_per_run: 19
+
+# Fixed flags shared with the reference command (identical split + hyperparams).
+common_flags:
+  variant: win1m
+  coarse-half-kb: 700
+  lr: 3.0e-4
+  dropout: 0.3
+  weight-decay: 1.0e-3
+  val-chroms: [7]          # chr8
+  test-chroms: [9, 15, 19] # chr10, chr16, chr20
+
+tag_pattern: "DB_{backbone}_{cell}"          # e.g. DB_lstm_gm12878
+out_dir_pattern: "results/deepis_direct/DB_{backbone}_{cell}_seed{seed}"
+
+# HARNESS DEPENDENCY (delivered by the model/backbone agent, not this agent):
+# lstm, gru, tcn, mlp must be registered in src/deepis_direct/backbones.py
+# BACKBONES and added to train_backbone.py's --backbone choices. Each must
+# match the (B, n_tracks, L) -> (B,) interface + count_parameters() exactly.
+# Once registered, the command below runs UNMODIFIED.
+pending_harness_deps:
+  - "BACKBONES['lstm'|'gru'|'tcn'|'mlp'] registered in src/deepis_direct/backbones.py"
+  - "train_backbone.py --backbone choices extended to include lstm|gru|tcn|mlp"
+
+# Exact per-run command template.
+launch_command_template: >
+  PYTHONPATH=. python3 scripts/deepis_direct/train_backbone.py
+  --backbone {backbone} --cells {cell} --seed {seed}
+  --variant win1m --coarse-half-kb 700 --lr 3e-4 --dropout 0.3
+  --weight-decay 1e-3 --val-chroms 7 --test-chroms 9 15 19
+  --tag DB_{backbone}_{cell}
+
+# One concrete example.
+launch_command_example: >
+  PYTHONPATH=. python3 scripts/deepis_direct/train_backbone.py
+  --backbone lstm --cells h1hesc --seed 42
+  --variant win1m --coarse-half-kb 700 --lr 3e-4 --dropout 0.3
+  --weight-decay 1e-3 --val-chroms 7 --test-chroms 9 15 19
+  --tag DB_lstm_h1hesc
