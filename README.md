@@ -113,7 +113,7 @@ assets/     overview figure and documentation assets
 
 If you use EpiInsula, please cite:
 
-> Jin Y\*, Chen T\*, Gao J, Tong M, Xu G, Liu W†, Shen Y†.
+> Jin Y\*, Chen T\*, Gao J, Tong M, Xu G, Zhang X, Liu W†, Shen Y†.
 > *EpiInsula: reproducible cell-type-specific prediction of the Hi-C insulation
 > score from epigenomic tracks, with a biology-bounded, label-efficient extension
 > to unseen cell types.* (2026). *(\* equal contribution; † corresponding authors)*
