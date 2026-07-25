@@ -83,46 +83,22 @@ CT-TADB, preciseTAD and pTADS are reimplementations of published methods under t
 shared input contract, not reproductions of those methods on their own published tasks.
 
 
-## 5. Interpretation and cross-cell-type transfer
-
-Attribution and the distance-resolved profile that measures how far along the genome the
-network actually reads:
-
-```bash
-python scripts/attribution.py            # per-track and per-position attribution
-python scripts/distance_profile.py       # attribution against distance from the centre bin
-bash   scripts/run_track_ablation.sh     # retrain with each input track removed
-python scripts/analyze_track_ablation.py
-```
-
-Transfer of a model trained on one cell line to another, and how much target labelling it takes
-to close the remaining gap:
-
-```bash
-python scripts/transfer_matrix.py        # every source -> target pair, no target labels
-python scripts/adabn_recalibration.py    # label-free batch-normalisation recalibration
-python scripts/run_fewshot.py            # adaptation on a small fraction of target labels
-python scripts/analyze_fewshot.py        # the recovery curve against label budget
-python scripts/analyze_cell_specificity.py
-```
-
-## 6. Layout
+## 5. Layout
 
 ```
 epiinsula/       model, data pipeline, training, comparison architectures
-scripts/         dataset build, cross-validation, evaluation, comparison methods,
-                 interpretation, cross-cell-type transfer
+scripts/         dataset build, cross-validation, evaluation, comparison methods
 configs/         base configuration and the per-cell input manifests
 example_data/    a 128-window slice for trying the model without the full download
 tests/           unit tests (python -m pytest tests -q)
 ```
 
-## 7. Citation
+## 6. Citation
 
 > Jin Y†, Chen T†, Gao J, Tong M, Xu G, Zhang X, Liu W\*, Shen Y\*.
 > *EpiInsula: an interpretable convolutional framework for cell-type-specific regression of the Hi-C insulation score with label-efficient cross-cell-type transfer.*
 > (2026). († equal contribution; \* corresponding authors)
 
-## 8. License
+## 7. License
 
 MIT — see [LICENSE](LICENSE).
