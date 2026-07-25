@@ -1,24 +1,15 @@
-# Downloaded data (fetch with download_data.sh; accessions in DATA_DOWNLOAD.md)
 data/
+results/
+weights/
+logs/
 *.h5
 *.hdf5
 *.bw
 *.bigWig
 *.mcool
-*.cool
-
-# Training output
-results/
-weights/
-logs/
 *.pt
 *.pth
 *.ckpt
-
-# Rendered figures (regenerate with rebuild_figures.sh)
-figures/rendered/
-
-# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/

@@ -129,7 +129,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cell", required=True)
     parser.add_argument(
-        "--out", type=Path, default=ROOT / "results/deepis_direct/baselines"
+        "--out", type=Path, default=ROOT / "results/baselines"
     )
     args = parser.parse_args()
     report = run_baselines(args.cell)

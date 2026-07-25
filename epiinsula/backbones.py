@@ -35,7 +35,7 @@ Variant D: DiagonalSSMBackbone
 
 All four variants are trained/evaluated with the EXACT same train.py loop,
 data pipeline, chr10/16/20 split, and loss -- only `--backbone` changes which
-class is instantiated. See pipeline/train_backbone.py.
+class is instantiated. See scripts/epiinsula/train_backbone.py.
 """
 from __future__ import annotations
 
@@ -46,84 +46,6 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint as _grad_checkpoint
-
-
-# --------------------------------------------------------------------------
-# Variant B: pure Transformer encoder backbone
-# --------------------------------------------------------------------------
-@dataclass(frozen=True)
-class TransformerConfig:
-    n_tracks: int = 6
-    width: int = 128
-    n_layers: int = 3        # tuned to ~564k params, matching reference CNN 583,681
-    n_heads: int = 4
-    ffn_mult: int = 2
-    dropout: float = 0.3
-    max_len: int = 1400
-    head_hidden: int = 192
-    pool_stride: int = 4  # downsample before attention: O(L^2) is too expensive at L=1400 raw
-
-
-class TransformerBackbone(nn.Module):
-    """Conv stem (with strided downsampling) -> learned pos-emb -> Transformer
-    encoder stack -> [center || mean] pooled head, matching DilatedISRegressor's
-    interface and head design exactly.
-    """
-
-    def __init__(self, config: TransformerConfig | None = None) -> None:
-        super().__init__()
-        c = self.config = config or TransformerConfig()
-        self.stem = nn.Sequential(
-            nn.Conv1d(c.n_tracks, c.width, kernel_size=7, padding=3),
-            nn.BatchNorm1d(c.width),
-            nn.GELU(),
-            nn.Conv1d(c.width, c.width, kernel_size=c.pool_stride, stride=c.pool_stride),
-            nn.BatchNorm1d(c.width),
-            nn.GELU(),
-        )
-        reduced_len = c.max_len // c.pool_stride + 1
-        self.pos_emb = nn.Parameter(torch.zeros(1, reduced_len, c.width))
-        nn.init.trunc_normal_(self.pos_emb, std=0.02)
-        layer = nn.TransformerEncoderLayer(
-            d_model=c.width, nhead=c.n_heads, dim_feedforward=c.width * c.ffn_mult,
-            dropout=c.dropout, activation="gelu", batch_first=True, norm_first=True,
-        )
-        self.encoder = nn.TransformerEncoder(layer, num_layers=c.n_layers)
-        self.head = nn.Sequential(
-            nn.Linear(2 * c.width, c.head_hidden), nn.GELU(),
-            nn.Dropout(c.dropout), nn.Linear(c.head_hidden, 1),
-        )
-
-    def forward(self, coarse: Tensor) -> Tensor:
-        h = self.stem(coarse)               # (B, width, L')
-        h = h.transpose(1, 2)               # (B, L', width)
-        L = h.shape[1]
-        h = h + self.pos_emb[:, :L, :]
-        h = self.encoder(h)                 # (B, L', width)
-        center = h[:, L // 2, :]
-        context = h.mean(dim=1)
-        feature = torch.cat([center, context], dim=1)
-        return self.head(feature).squeeze(-1)
-
-    def count_parameters(self) -> int:
-        return sum(p.numel() for p in self.parameters() if p.requires_grad)
-
-
-# --------------------------------------------------------------------------
-# Variant C: hybrid dilated-conv + Transformer backbone
-# --------------------------------------------------------------------------
-@dataclass(frozen=True)
-class HybridConfig:
-    n_tracks: int = 6
-    width: int = 120        # tuned to ~617k params, matching reference CNN 583,681
-    conv_dilations: tuple[int, ...] = (1, 2, 4, 8)   # local feature extraction (shallow half of variant A)
-    n_transformer_layers: int = 2                     # long-range mixing (shallow: pairs with conv half)
-    n_heads: int = 4
-    ffn_mult: int = 2
-    dropout: float = 0.3
-    max_len: int = 1400
-    head_hidden: int = 192
-
 
 class _DilatedResidualBlock(nn.Module):
     def __init__(self, width: int, dilation: int, dropout: float) -> None:
@@ -138,69 +60,6 @@ class _DilatedResidualBlock(nn.Module):
         h = F.gelu(self.conv(self.norm(x)))
         h = self.drop(self.point(h))
         return x + h
-
-
-class HybridConvTransformerBackbone(nn.Module):
-    """CNN extracts local features (short dilated stack); a Transformer
-    encoder then mixes long-range context on top -- the design pattern used
-    by TransEPI / EpiXFormer for combining sequence-local and long-range
-    representations.
-    """
-
-    def __init__(self, config: HybridConfig | None = None) -> None:
-        super().__init__()
-        c = self.config = config or HybridConfig()
-        self.stem = nn.Sequential(
-            nn.Conv1d(c.n_tracks, c.width, kernel_size=7, padding=3),
-            nn.BatchNorm1d(c.width), nn.GELU(),
-        )
-        self.conv_blocks = nn.ModuleList(
-            _DilatedResidualBlock(c.width, d, c.dropout) for d in c.conv_dilations
-        )
-        self.downsample = nn.Conv1d(c.width, c.width, kernel_size=4, stride=4)
-        reduced_len = c.max_len // 4 + 1
-        self.pos_emb = nn.Parameter(torch.zeros(1, reduced_len, c.width))
-        nn.init.trunc_normal_(self.pos_emb, std=0.02)
-        layer = nn.TransformerEncoderLayer(
-            d_model=c.width, nhead=c.n_heads, dim_feedforward=c.width * c.ffn_mult,
-            dropout=c.dropout, activation="gelu", batch_first=True, norm_first=True,
-        )
-        self.encoder = nn.TransformerEncoder(layer, num_layers=c.n_transformer_layers)
-        self.head = nn.Sequential(
-            nn.Linear(2 * c.width, c.head_hidden), nn.GELU(),
-            nn.Dropout(c.dropout), nn.Linear(c.head_hidden, 1),
-        )
-
-    def forward(self, coarse: Tensor) -> Tensor:
-        h = self.stem(coarse)
-        for blk in self.conv_blocks:
-            h = blk(h)
-        h = F.gelu(self.downsample(h))       # (B, width, L')
-        h = h.transpose(1, 2)
-        L = h.shape[1]
-        h = h + self.pos_emb[:, :L, :]
-        h = self.encoder(h)
-        center = h[:, L // 2, :]
-        context = h.mean(dim=1)
-        feature = torch.cat([center, context], dim=1)
-        return self.head(feature).squeeze(-1)
-
-    def count_parameters(self) -> int:
-        return sum(p.numel() for p in self.parameters() if p.requires_grad)
-
-
-# --------------------------------------------------------------------------
-# Variant D: lightweight diagonal state-space (S4D-style) backbone
-# --------------------------------------------------------------------------
-@dataclass(frozen=True)
-class SSMConfig:
-    n_tracks: int = 6
-    width: int = 176        # tuned (with state_size=64) to ~600k params, matching reference CNN 583,681
-    n_blocks: int = 8
-    dropout: float = 0.3
-    head_hidden: int = 192
-    state_size: int = 64  # per-channel SSM state dimension
-
 
 def _diagonal_ssm_scan(x: Tensor, log_a: Tensor, b: Tensor, c: Tensor, d: Tensor) -> Tensor:
     """Parallel (cumulative-sum-in-log-space) scan for a diagonal linear SSM.
@@ -240,7 +99,6 @@ def _diagonal_ssm_scan(x: Tensor, log_a: Tensor, b: Tensor, c: Tensor, d: Tensor
     y = (h * c.view(1, W, S, 1)).sum(dim=2) + d.view(1, W, 1) * x  # (B,W,L)
     return y
 
-
 class DiagonalSSMBlock(nn.Module):
     def __init__(self, width: int, state_size: int, dropout: float) -> None:
         super().__init__()
@@ -263,68 +121,17 @@ class DiagonalSSMBlock(nn.Module):
         y = self.drop(self.point(y))
         return x + y
 
+BACKBONES: dict[str, tuple] = {}
 
-class DiagonalSSMBackbone(nn.Module):
-    """Stack of lightweight diagonal-SSM mixing blocks (S4D-style long-range
-    linear recurrence), same stem/head skeleton as the reference CNN.
-    """
-
-    def __init__(self, config: SSMConfig | None = None) -> None:
-        super().__init__()
-        c = self.config = config or SSMConfig()
-        self.stem = nn.Sequential(
-            nn.Conv1d(c.n_tracks, c.width, kernel_size=7, padding=3),
-            nn.BatchNorm1d(c.width), nn.GELU(),
-        )
-        self.blocks = nn.ModuleList(
-            DiagonalSSMBlock(c.width, c.state_size, c.dropout) for _ in range(c.n_blocks)
-        )
-        self.head = nn.Sequential(
-            nn.Linear(2 * c.width, c.head_hidden), nn.GELU(),
-            nn.Dropout(c.dropout), nn.Linear(c.head_hidden, 1),
-        )
-
-    def forward(self, coarse: Tensor) -> Tensor:
-        h = self.stem(coarse)
-        for blk in self.blocks:
-            # Gradient-checkpoint each block: the (B, width, state, L) scan
-            # intermediates in _diagonal_ssm_scan are large enough that
-            # retaining all 8 blocks' activations for backward OOMs a 32GB
-            # GPU even at small batch sizes. Checkpointing recomputes each
-            # block's forward during backward instead of keeping it resident,
-            # which is mathematically identical (same forward/backward
-            # values) and only changes the memory/compute tradeoff. Only
-            # engaged in training mode -- evaluate_split() never calls
-            # backward, so checkpointing there would just add recompute
-            # overhead with no memory benefit.
-            if self.training:
-                h = _grad_checkpoint(blk, h, use_reentrant=False)
-            else:
-                h = blk(h)
-        center = h[:, :, h.shape[-1] // 2]
-        context = h.mean(dim=-1)
-        feature = torch.cat([center, context], dim=1)
-        return self.head(feature).squeeze(-1)
-
-    def count_parameters(self) -> int:
-        return sum(p.numel() for p in self.parameters() if p.requires_grad)
-
-
-BACKBONES = {
-    "transformer": (TransformerBackbone, TransformerConfig),
-    "hybrid": (HybridConvTransformerBackbone, HybridConfig),
-    "ssm": (DiagonalSSMBackbone, SSMConfig),
-}
-
-# Classic deep-learning baselines (LSTM / GRU / TCN / MLP), same interface and
-# head skeleton, registered here so "train_backbone.py --backbone {lstm|gru|tcn
-# |mlp}" works with zero change to train_backbone.py. See deep_baselines.py.
+# Learned baselines sharing this stem/head skeleton, registered so that
+# "train_backbone.py --backbone {mlp|simplecnn}" works unchanged. See
+# deep_baselines.py.
 from epiinsula.deep_baselines import DEEP_BASELINES  # noqa: E402
 
 BACKBONES.update(DEEP_BASELINES)
 
-# Category-2 same-input reimplementations of published TAD-boundary methods
-# (Epiphany / deepTAD / Soibam), as backbones over the same (B, 6, L) input.
+# Same-input reimplementation of a published TAD-boundary method (CT-TADB),
+# as a backbone over the same (B, 6, L) input. See tad_methods.py.
 from epiinsula.tad_methods import TAD_METHOD_BASELINES  # noqa: E402
 
 BACKBONES.update(TAD_METHOD_BASELINES)

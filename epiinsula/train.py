@@ -44,9 +44,9 @@ def _sha256(path: Path) -> str:
 
 def _run_provenance() -> dict:
     source_files = [
-        ROOT / "src/deepis_direct/train.py",
-        ROOT / "src/deepis_direct/data.py",
-        ROOT / "src/deepis_direct/model.py",
+        ROOT / "epiinsula/train.py",
+        ROOT / "epiinsula/data.py",
+        ROOT / "epiinsula/model.py",
     ]
     return {
         "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -82,7 +82,7 @@ class TrainConfig:
     reverse_aug: bool = True
     coarse_half_kb: int = 250  # center-crop the +/-250kb coarse window to +/-this (1kb bins)
     amp: bool = True
-    out_dir: str = "results/deepis_direct"
+    out_dir: str = "results"
     tag: str = "percell"
     train_frac: float = 1.0
     init_from: str | None = None  # source checkpoint (best.pt) to warm-start weights

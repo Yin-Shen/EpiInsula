@@ -202,7 +202,7 @@ def h5_path(cell: str, variant: str = "unified") -> Path:
     return ROOT / H5_TEMPLATE.format(cell=cell, variant=variant)
 
 
-CACHE_DIR = ROOT / "data/processed/deepis_direct_cache"
+CACHE_DIR = ROOT / "data/processed/cache"
 
 
 def _channel_suffix(epi_channels: tuple[int, ...]) -> str:
@@ -428,7 +428,7 @@ def _input_scaler_manifest_path(cell: str, config: DataConfig) -> Path:
     digest = hashlib.sha256(
         json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()[:16]
-    return ROOT / "data/processed/deepis_direct_input_scalers" / f"{cell}_{config.variant}_{digest}.json"
+    return ROOT / "data/processed/input_scalers" / f"{cell}_{config.variant}_{digest}.json"
 
 
 def _load_cached_input_scaler(

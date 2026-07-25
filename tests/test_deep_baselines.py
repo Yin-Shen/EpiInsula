@@ -4,7 +4,7 @@ These use only random tensors -- no HDF5, no GPU -- and verify:
   * each backbone matches the shared interface (B, 6, L) -> (B,) with finite output,
   * gradients flow (finite),
   * each is registered in backbones.BACKBONES so "train_backbone.py --backbone
-    {lstm|gru|tcn|mlp}" resolves it,
+    {mlp|simplecnn|cttadb}" resolves it,
   * PARAM_COUNTS is honestly reported and in the target neighbourhood of the
     reference CNN (583,681 params).
 """
@@ -16,18 +16,14 @@ import torch
 from epiinsula.backbones import BACKBONES
 from epiinsula.deep_baselines import (
     DEEP_BASELINES, PARAM_COUNTS,
-    LSTMBaseline, LSTMConfig,
-    GRUBaseline, GRUConfig,
-    TCNBaseline, TCNConfig,
     MLPBaseline, MLPConfig,
+    SimpleCNNBaseline, SimpleCNNConfig,
 )
 
 REFERENCE_CNN_PARAMS = 583_681
 _MODELS = [
-    ("lstm", LSTMBaseline, LSTMConfig),
-    ("gru", GRUBaseline, GRUConfig),
-    ("tcn", TCNBaseline, TCNConfig),
     ("mlp", MLPBaseline, MLPConfig),
+    ("simplecnn", SimpleCNNBaseline, SimpleCNNConfig),
 ]
 
 
@@ -80,7 +76,7 @@ def test_param_counts_reported_and_near_reference() -> None:
         # Every recurrent/convolutional/MLP control is tuned to within +/-10% of
         # the reference budget.  SimpleCNN is exempt: it is an architecture control
         # (a plain 3-layer CNN), deliberately not capacity matched -- see the header
-        # of src/deepis_direct/deep_baselines.py.  Its parameter count is reported in
+        # of epiinsula/deep_baselines.py.  Its parameter count is reported in
         # the printout above and must be stated wherever SimpleCNN's score is shown.
         if name == "simplecnn":
             continue
