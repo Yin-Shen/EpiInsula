@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scripts.deepis_direct.verify_clean_outer_artifacts import (
+from pipeline.verify_clean_outer_artifacts import (
     FREEZE_PATH,
     audit_run,
     load_json,

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
-import scripts.deepis_direct.analyze_clean_outer_oof as analysis
-from scripts.deepis_direct.make_clean_outer_manifest import CELLS, FOLDS, SEEDS
+import pipeline.analyze_clean_outer_oof as analysis
+from pipeline.make_cv_manifest import CELLS, FOLDS, SEEDS
 
 
 def fake_oof_data() -> dict:

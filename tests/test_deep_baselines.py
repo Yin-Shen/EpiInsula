@@ -13,8 +13,8 @@ from __future__ import annotations
 import pytest
 import torch
 
-from src.deepis_direct.backbones import BACKBONES
-from src.deepis_direct.deep_baselines import (
+from epiinsula.backbones import BACKBONES
+from epiinsula.deep_baselines import (
     DEEP_BASELINES, PARAM_COUNTS,
     LSTMBaseline, LSTMConfig,
     GRUBaseline, GRUConfig,

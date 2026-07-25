@@ -4,8 +4,8 @@ import json
 
 import numpy as np
 
-import scripts.deepis_direct.analyze_clean_baseline_oof as analysis
-from scripts.deepis_direct.make_clean_outer_manifest import CELLS, SEEDS
+import pipeline.analyze_clean_baseline_oof as analysis
+from pipeline.make_cv_manifest import CELLS, SEEDS
 
 
 def fake_arrays(cell_shift: float = 0.0) -> dict:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.deepis_direct.data import (
+from epiinsula.data import (
     DataConfig,
     build_datasets,
     fit_y_standardizer,

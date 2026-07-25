@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from src.deepis_direct.model import DilatedISRegressor, ModelConfig
+from epiinsula.model import DilatedISRegressor, ModelConfig
 
 
 def test_forward_shape() -> None:

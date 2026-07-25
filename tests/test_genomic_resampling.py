@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.deepis_direct.genomic_resampling import (
+from epiinsula.resampling import (
     block_sufficient_statistics,
     bootstrap_pearson,
     chromosome_stratified_draws,

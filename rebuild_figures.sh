@@ -22,23 +22,23 @@ export EPIINSULA_ROOT="$PWD"
 export PYTHONPATH="$PWD"
 R="${RSCRIPT:-Rscript}"
 PY="${PGT_PYTHON:-python3}"
-RDIR=scripts/deepis_direct/figures_v3_R
-OUT="$PWD/figures/main_v3_R"
+RDIR=figures
+OUT="$PWD/figures/rendered"
 LOGDIR="$(mktemp -d "${TMPDIR:-/tmp}/epiinsula_figures.XXXXXX")"
 
 declare -A BUILD=(
   [Fig1]="bash $RDIR/build_fig1.sh"
   [Fig2]="$R $RDIR/fig2_prediction.R"
   [Fig3]="$R $RDIR/fig3_comparison.R"
-  [Fig4]="$R $RDIR/fig4_interp_clean.R"
-  [Fig5]="$R $RDIR/fig5_biology.R"
+  [Fig4]="$R $RDIR/fig4_interpretation.R"
+  [Fig5]="$R $RDIR/fig5_locus_fidelity.R"
   [Fig6]="$R $RDIR/fig6_transfer.R"
-  [Fig7]="$PY scripts/deepis_direct/fig7_compose.py"
-  [SF1]="$R $RDIR/supp_g4.R"
-  [SF2]="$R $RDIR/supp_perchrom.R"
-  [SF3]="$R $RDIR/supp_ablation.R"
-  [ST1]="$R $RDIR/ST1_model_architecture.R"
-  [ST2]="$R $RDIR/ST2_provenance.R"
+  [Fig7]="$PY figures/fig7_compose.py"
+  [SF1]="$R $RDIR/figS1_decomposition.R"
+  [SF2]="$R $RDIR/figS2_per_chromosome.R"
+  [SF3]="$R $RDIR/figS3_track_ablation.R"
+  [ST1]="$R $RDIR/tableS1_architecture.R"
+  [ST2]="$R $RDIR/tableS2_provenance.R"
 )
 ORDER=(Fig1 Fig2 Fig3 Fig4 Fig5 Fig6 Fig7 SF1 SF2 SF3 ST1 ST2)
 

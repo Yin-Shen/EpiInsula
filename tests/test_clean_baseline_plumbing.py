@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.deepis_direct.baselines_at_window import (
+from pipeline.baseline_features import (
     SOURCE_FILES,
     _feature_names,
     _json_safe,

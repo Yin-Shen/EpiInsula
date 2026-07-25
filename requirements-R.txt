@@ -19,7 +19,7 @@
 # dplyr        1.2.1            reshaping the figure tables
 # textshaping  1.0.5            per-glyph placement of track labels (Fig 1); avoids
 #                               the cairo kerning artefact on strings such as CTCF
-# ragg         1.5.2            600 dpi PNG output in figure_theme.R
+# ragg         1.5.2            600 dpi PNG output in theme.R
 # ggrepel      0.9.8            non-overlapping point labels
 # grid         (base)           low-level layout
 #

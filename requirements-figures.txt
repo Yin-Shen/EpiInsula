@@ -3,7 +3,7 @@
 # Figure 7 is assembled in matplotlib; text metrics changed between releases, so a
 # different version shifts the panel layout by a few pixels (the plotted numbers are
 # unaffected).  The published figure was rendered with matplotlib 3.8.4, and
-# scripts/deepis_direct/fig7_compose.py refuses to run on another version unless
+# figures/fig7_compose.py refuses to run on another version unless
 # EPIINSULA_ALLOW_MPL_MISMATCH=1 is set.
 #
 # Figures 1-6 and every supplement are rendered in R and do not depend on this file.

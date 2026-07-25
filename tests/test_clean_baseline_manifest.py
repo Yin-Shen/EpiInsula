@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from scripts.deepis_direct.make_clean_baseline_manifest import command, expected_status
-from scripts.deepis_direct.make_clean_outer_manifest import CELLS, FOLDS
+from pipeline.make_baseline_manifest import command, expected_status
+from pipeline.make_cv_manifest import CELLS, FOLDS
 
 
 def test_baseline_command_matrix_is_clean_and_complete(tmp_path) -> None:

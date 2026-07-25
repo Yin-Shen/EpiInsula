@@ -13,8 +13,8 @@ import h5py
 import numpy as np
 from sklearn.preprocessing import RobustScaler
 
-import src.deepis_direct.data as data
-from src.deepis_direct.data import (
+import epiinsula.data as data
+from epiinsula.data import (
     DataConfig,
     EPI_CHANNELS,
     fit_input_standardizer,

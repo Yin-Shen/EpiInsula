@@ -170,7 +170,7 @@ export HG38_FA="$(pwd)/hg38.fa"
 ## 4. Hi-C / Micro-C contact matrices (only for the Figure 5 and Figure 7 browser panels)
 
 Training and evaluation do not need these files. They are read only by
-`fig5_panelA_browser.py`, `fig5_panelB_browser.py`, `fig7_col3a1_browser.py` and `fig7_compose.py`,
+`fig5_panelA_browser.py`, `fig5_panelB_browser.py`, `fig7_panelA_browser.py` and `fig7_compose.py`,
 and `download_data.sh` does not fetch them by default. The rendered browser panels ship with the
 code package, so the figures rebuild without these matrices.
 
