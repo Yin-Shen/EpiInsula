@@ -1,0 +1,332 @@
+{
+  "question": "Which tracks carry prediction of cell-specific IS deviation from the cross-cell consensus?",
+  "split": {
+    "validation": "chr8",
+    "test": [
+      "chr10",
+      "chr16",
+      "chr20"
+    ]
+  },
+  "scale": "per-cell train-standardized IS",
+  "n_common_loci": 24766,
+  "seeds": [
+    42,
+    13,
+    99
+  ],
+  "bootstrap": "1000 chromosome-respecting resamples of contiguous 50-bin blocks",
+  "definition": "delta = ablated deviation skill - full-model deviation skill; negative means the dropped channel carried cell-specific predictive signal",
+  "cells": {
+    "h1hesc": {
+      "full": {
+        "dev_skill": 0.6309984964381673,
+        "dev_skill_ci95": [
+          0.6095079611020566,
+          0.6517435715235104
+        ],
+        "delta_vs_full": 0.0,
+        "delta_ci95": [
+          0.0,
+          0.0
+        ],
+        "p_delta_ge_zero": 1.0
+      },
+      "drop_CTCF": {
+        "dev_skill": 0.6129874078856393,
+        "dev_skill_ci95": [
+          0.5894823843145022,
+          0.6347110381049582
+        ],
+        "delta_vs_full": -0.018011088552527976,
+        "delta_ci95": [
+          -0.02790897995032718,
+          -0.00870100017516618
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_RAD21": {
+        "dev_skill": 0.5523057221488659,
+        "dev_skill_ci95": [
+          0.5279481892560329,
+          0.5772848225499554
+        ],
+        "delta_vs_full": -0.07869277428930144,
+        "delta_ci95": [
+          -0.09473099854505114,
+          -0.06243314605579733
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_ATAC": {
+        "dev_skill": 0.6176809344878061,
+        "dev_skill_ci95": [
+          0.5967027126522528,
+          0.639948088223993
+        ],
+        "delta_vs_full": -0.013317561950361156,
+        "delta_ci95": [
+          -0.020911176078441777,
+          -0.006083707811505196
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_histones": {
+        "dev_skill": 0.5702862040391488,
+        "dev_skill_ci95": [
+          0.5442234727162338,
+          0.5948732135008348
+        ],
+        "delta_vs_full": -0.06071229239901854,
+        "delta_ci95": [
+          -0.07554082052996655,
+          -0.04660852952329731
+        ],
+        "p_delta_ge_zero": 0.0
+      }
+    },
+    "gm12878": {
+      "full": {
+        "dev_skill": 0.6061188083004343,
+        "dev_skill_ci95": [
+          0.5786226675270882,
+          0.6298828144335469
+        ],
+        "delta_vs_full": 0.0,
+        "delta_ci95": [
+          0.0,
+          0.0
+        ],
+        "p_delta_ge_zero": 1.0
+      },
+      "drop_CTCF": {
+        "dev_skill": 0.5695983697645725,
+        "dev_skill_ci95": [
+          0.540677420004953,
+          0.5966083581011887
+        ],
+        "delta_vs_full": -0.03652043853586184,
+        "delta_ci95": [
+          -0.04646920184130913,
+          -0.02680600677572602
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_RAD21": {
+        "dev_skill": 0.5731941906464142,
+        "dev_skill_ci95": [
+          0.545937260231279,
+          0.5988208457378195
+        ],
+        "delta_vs_full": -0.032924617654020105,
+        "delta_ci95": [
+          -0.04230525269257786,
+          -0.023362495397582717
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_ATAC": {
+        "dev_skill": 0.5812399706589111,
+        "dev_skill_ci95": [
+          0.553031827179649,
+          0.608598294991752
+        ],
+        "delta_vs_full": -0.02487883764152321,
+        "delta_ci95": [
+          -0.034571117436285194,
+          -0.014697317921681784
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_histones": {
+        "dev_skill": 0.5571092873389031,
+        "dev_skill_ci95": [
+          0.5293820886352301,
+          0.5830778100313253
+        ],
+        "delta_vs_full": -0.04900952096153122,
+        "delta_ci95": [
+          -0.06111266704243498,
+          -0.03585335206334061
+        ],
+        "p_delta_ge_zero": 0.0
+      }
+    },
+    "imr90": {
+      "full": {
+        "dev_skill": 0.7888792635077847,
+        "dev_skill_ci95": [
+          0.7720251338146749,
+          0.8067414053323645
+        ],
+        "delta_vs_full": 0.0,
+        "delta_ci95": [
+          0.0,
+          0.0
+        ],
+        "p_delta_ge_zero": 1.0
+      },
+      "drop_CTCF": {
+        "dev_skill": 0.7554202050905962,
+        "dev_skill_ci95": [
+          0.7349824653594406,
+          0.7761336854303625
+        ],
+        "delta_vs_full": -0.03345905841718855,
+        "delta_ci95": [
+          -0.04077840927626659,
+          -0.026238032746885392
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_RAD21": {
+        "dev_skill": 0.7660512560752268,
+        "dev_skill_ci95": [
+          0.7481354302675105,
+          0.7839119217228441
+        ],
+        "delta_vs_full": -0.022828007432557862,
+        "delta_ci95": [
+          -0.030525300185741008,
+          -0.015349703788129327
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_ATAC": {
+        "dev_skill": 0.7436771164916529,
+        "dev_skill_ci95": [
+          0.7219060545198083,
+          0.7662623313114092
+        ],
+        "delta_vs_full": -0.04520214701613179,
+        "delta_ci95": [
+          -0.05465965024426306,
+          -0.035872575407254095
+        ],
+        "p_delta_ge_zero": 0.0
+      },
+      "drop_histones": {
+        "dev_skill": 0.7103795080036088,
+        "dev_skill_ci95": [
+          0.6893773789149462,
+          0.7328432868237726
+        ],
+        "delta_vs_full": -0.07849975550417587,
+        "delta_ci95": [
+          -0.09016386663506107,
+          -0.06706357657105833
+        ],
+        "p_delta_ge_zero": 0.0
+      }
+    },
+    "k562": {
+      "full": {
+        "dev_skill": 0.6069650364769688,
+        "dev_skill_ci95": [
+          0.5795371544660006,
+          0.6319209179376931
+        ],
+        "delta_vs_full": 0.0,
+        "delta_ci95": [
+          0.0,
+          0.0
+        ],
+        "p_delta_ge_zero": 1.0
+      },
+      "drop_CTCF": {
+        "dev_skill": 0.6258709920863871,
+        "dev_skill_ci95": [
+          0.5994417986152744,
+          0.6490081092228621
+        ],
+        "delta_vs_full": 0.018905955609418323,
+        "delta_ci95": [
+          0.006009479721795524,
+          0.031724074752399335
+        ],
+        "p_delta_ge_zero": 0.998
+      },
+      "drop_RAD21": {
+        "dev_skill": 0.5975994797432249,
+        "dev_skill_ci95": [
+          0.5689248500235233,
+          0.623235388350463
+        ],
+        "delta_vs_full": -0.00936555673374384,
+        "delta_ci95": [
+          -0.02099195562341393,
+          0.0011764840279921986
+        ],
+        "p_delta_ge_zero": 0.047
+      },
+      "drop_ATAC": {
+        "dev_skill": 0.6071419786354626,
+        "dev_skill_ci95": [
+          0.579051990792903,
+          0.6313890974447052
+        ],
+        "delta_vs_full": 0.00017694215849384243,
+        "delta_ci95": [
+          -0.013245464802674505,
+          0.012430371950493388
+        ],
+        "p_delta_ge_zero": 0.524
+      },
+      "drop_histones": {
+        "dev_skill": 0.5660544107976062,
+        "dev_skill_ci95": [
+          0.5367523155109859,
+          0.5925008903076886
+        ],
+        "delta_vs_full": -0.040910625679362544,
+        "delta_ci95": [
+          -0.05630100719529486,
+          -0.026741820130930734
+        ],
+        "p_delta_ge_zero": 0.0
+      }
+    }
+  },
+  "aggregate": {
+    "full": {
+      "mean_dev_skill_across_cells": 0.6582404011808387
+    },
+    "drop_CTCF": {
+      "mean_dev_skill_across_cells": 0.6409692437067988,
+      "mean_delta_vs_full": -0.01727115747404001,
+      "mean_delta_ci95": [
+        -0.022240300634924645,
+        -0.012192885398973846
+      ],
+      "p_mean_delta_ge_zero": 0.0
+    },
+    "drop_RAD21": {
+      "mean_dev_skill_across_cells": 0.622287662153433,
+      "mean_delta_vs_full": -0.03595273902740581,
+      "mean_delta_ci95": [
+        -0.04225186907753935,
+        -0.030644890552483393
+      ],
+      "p_mean_delta_ge_zero": 0.0
+    },
+    "drop_ATAC": {
+      "mean_dev_skill_across_cells": 0.6374350000684582,
+      "mean_delta_vs_full": -0.020805401112380578,
+      "mean_delta_ci95": [
+        -0.025642631043089704,
+        -0.01581990153514829
+      ],
+      "p_mean_delta_ge_zero": 0.0
+    },
+    "drop_histones": {
+      "mean_dev_skill_across_cells": 0.6009573525448167,
+      "mean_delta_vs_full": -0.057283048636022044,
+      "mean_delta_ci95": [
+        -0.06431351359289798,
+        -0.05047048893385223
+      ],
+      "p_mean_delta_ge_zero": 0.0
+    }
+  },
+  "guardrail": "Retraining ablations measure unique predictive information conditional on the retained tracks. They do not establish a causal molecular mechanism."
+}

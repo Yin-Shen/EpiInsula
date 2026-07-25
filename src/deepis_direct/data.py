@@ -31,7 +31,7 @@ import torch
 from sklearn.preprocessing import RobustScaler
 from torch.utils.data import Dataset
 
-ROOT = Path("/home/coder/DeepIS_v8")
+ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[2]))
 H5_TEMPLATE = "data/processed/joint_v8_{cell}_{variant}.h5"
 
 CELLS: tuple[str, ...] = ("h1hesc", "gm12878", "imr90", "k562")

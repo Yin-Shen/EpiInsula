@@ -1,0 +1,198 @@
+[
+  {
+    "accession": "ENCFF603BJO",
+    "path": "data/raw/GM12878/GM12878_ATAC-seq_ENCFF603BJO.bw",
+    "expected_md5": "7729f7175175ba9a0fd08222b1800b7b",
+    "got_md5": "7729f7175175ba9a0fd08222b1800b7b",
+    "match": true
+  },
+  {
+    "accession": "ENCFF734CUT",
+    "path": "data/raw/GM12878/GM12878_CTCF_ENCFF734CUT.bw",
+    "expected_md5": "b68aeffbebeae3d03e734b51f43c0cb8",
+    "got_md5": "b68aeffbebeae3d03e734b51f43c0cb8",
+    "match": true
+  },
+  {
+    "accession": "ENCFF469WVA",
+    "path": "data/raw/GM12878/GM12878_H3K27ac_ENCFF469WVA.bw",
+    "expected_md5": "8dd4ff50d61a6901aa31453a26a31ccd",
+    "got_md5": "8dd4ff50d61a6901aa31453a26a31ccd",
+    "match": true
+  },
+  {
+    "accession": "ENCFF564KBE",
+    "path": "data/raw/GM12878/GM12878_H3K4me1_ENCFF564KBE.bw",
+    "expected_md5": "e9220caa09ae9faf57846163bfbb1c87",
+    "got_md5": "e9220caa09ae9faf57846163bfbb1c87",
+    "match": true
+  },
+  {
+    "accession": "ENCFF287HAO",
+    "path": "data/raw/GM12878/GM12878_H3K4me3_ENCFF287HAO.bw",
+    "expected_md5": "275941db51969c8728538b38d09a8751",
+    "got_md5": "275941db51969c8728538b38d09a8751",
+    "match": true
+  },
+  {
+    "accession": "4DNFIUNXO8CU",
+    "path": "data/raw/GM12878/GM12878_IS_4DNFIUNXO8CU.bw",
+    "expected_md5": "7a6128fa1270a9a01922dc431e2111e5",
+    "got_md5": "7a6128fa1270a9a01922dc431e2111e5",
+    "match": true
+  },
+  {
+    "accession": "ENCFF571ZJJ",
+    "path": "data/raw/GM12878/cohesin/ENCFF571ZJJ.bigWig",
+    "expected_md5": "5aa839a9cfe206ad5e002656d2c7a32d",
+    "got_md5": "5aa839a9cfe206ad5e002656d2c7a32d",
+    "match": true
+  },
+  {
+    "accession": "4DNFICPNO4M5",
+    "path": "data/raw/H1-hESC/H1-hESC_ATAC-seq_4DNFICPNO4M5.bw",
+    "expected_md5": "86ee7bcc6a9071e05dc33bf254738b85",
+    "got_md5": "86ee7bcc6a9071e05dc33bf254738b85",
+    "match": true
+  },
+  {
+    "accession": "ENCFF038RVZ",
+    "path": "data/raw/H1-hESC/H1-hESC_CTCF_ENCFF038RVZ.bigWig",
+    "expected_md5": "73042cf4c931291548ea932eeaf0f7e9",
+    "got_md5": "73042cf4c931291548ea932eeaf0f7e9",
+    "match": true
+  },
+  {
+    "accession": "4DNFIRN137C9",
+    "path": "data/raw/H1-hESC/H1-hESC_H3K27ac_4DNFIRN137C9.bw",
+    "expected_md5": "610953ce95731f9efd4f71b0a58b6c9d",
+    "got_md5": "610953ce95731f9efd4f71b0a58b6c9d",
+    "match": true
+  },
+  {
+    "accession": "4DNFIDPEPJ5B",
+    "path": "data/raw/H1-hESC/H1-hESC_H3K4me1_4DNFIDPEPJ5B.bw",
+    "expected_md5": "248273f6f3f63d43cfad75c292b5c677",
+    "got_md5": "248273f6f3f63d43cfad75c292b5c677",
+    "match": true
+  },
+  {
+    "accession": "4DNFIQP1BBB3",
+    "path": "data/raw/H1-hESC/H1-hESC_H3K4me3_4DNFIQP1BBB3.bw",
+    "expected_md5": "85ccf9a27d6d5f48a38a3ac974e5bcfc",
+    "got_md5": "85ccf9a27d6d5f48a38a3ac974e5bcfc",
+    "match": true
+  },
+  {
+    "accession": "4DNFIUK3UVZX",
+    "path": "data/raw/H1-hESC/H1-hESC_IS_4DNFIUK3UVZX.bw",
+    "expected_md5": "dccdec35cf09b3b9e080dcc20a08ab2a",
+    "got_md5": "dccdec35cf09b3b9e080dcc20a08ab2a",
+    "match": true
+  },
+  {
+    "accession": "ENCFF791XXJ",
+    "path": "data/raw/H1-hESC/cohesin/ENCFF791XXJ.bigWig",
+    "expected_md5": "51af4152ae9c8f999c6d8b1828066b09",
+    "got_md5": "51af4152ae9c8f999c6d8b1828066b09",
+    "match": true
+  },
+  {
+    "accession": "ENCFF282RNO",
+    "path": "data/raw/IMR-90/IMR-90_ATAC-seq_ENCFF282RNO.bw",
+    "expected_md5": "2357c7ad34b5d457355d9785fd856d38",
+    "got_md5": "2357c7ad34b5d457355d9785fd856d38",
+    "match": true
+  },
+  {
+    "accession": "ENCFF105FHL",
+    "path": "data/raw/IMR-90/IMR-90_CTCF_ENCFF105FHL.bw",
+    "expected_md5": "5523f7dec764fcd02114b8be1acdd1e9",
+    "got_md5": "5523f7dec764fcd02114b8be1acdd1e9",
+    "match": true
+  },
+  {
+    "accession": "ENCFF699OAR",
+    "path": "data/raw/IMR-90/IMR-90_H3K27ac_ENCFF699OAR.bw",
+    "expected_md5": "776b2067439cdaeeab41f5a7958f5a76",
+    "got_md5": "776b2067439cdaeeab41f5a7958f5a76",
+    "match": true
+  },
+  {
+    "accession": "ENCFF221MJG",
+    "path": "data/raw/IMR-90/IMR-90_H3K4me1_ENCFF221MJG.bw",
+    "expected_md5": "29060e98579e886c68e39aa0987a4208",
+    "got_md5": "29060e98579e886c68e39aa0987a4208",
+    "match": true
+  },
+  {
+    "accession": "ENCFF376ZIM",
+    "path": "data/raw/IMR-90/IMR-90_H3K4me3_ENCFF376ZIM.bw",
+    "expected_md5": "fc2a0f0e187d9f3540a2074845a08ef9",
+    "got_md5": "fc2a0f0e187d9f3540a2074845a08ef9",
+    "match": true
+  },
+  {
+    "accession": "4DNFIZFI8U3R",
+    "path": "data/raw/IMR-90/IMR-90_IS_4DNFIZFI8U3R.bw",
+    "expected_md5": "b14c2d70a8e9cb0e13bf48bd3b94df78",
+    "got_md5": "b14c2d70a8e9cb0e13bf48bd3b94df78",
+    "match": true
+  },
+  {
+    "accession": "ENCFF048PZI",
+    "path": "data/raw/IMR-90/cohesin/ENCFF048PZI.bigWig",
+    "expected_md5": "9b7869defc2518f9ebf7c09740040e85",
+    "got_md5": "9b7869defc2518f9ebf7c09740040e85",
+    "match": true
+  },
+  {
+    "accession": "ENCFF754EAC",
+    "path": "data/raw/K562/K562_ATAC-seq_ENCFF754EAC.bigWig",
+    "expected_md5": "bf61985c545b61370f8004fada805109",
+    "got_md5": "bf61985c545b61370f8004fada805109",
+    "match": true
+  },
+  {
+    "accession": "ENCFF979PWH",
+    "path": "data/raw/K562/K562_CTCF_ENCFF979PWH.bw",
+    "expected_md5": "4a1da9d7819bc622c27cd60950d28abb",
+    "got_md5": "4a1da9d7819bc622c27cd60950d28abb",
+    "match": true
+  },
+  {
+    "accession": "ENCFF381NDD",
+    "path": "data/raw/K562/K562_H3K27ac_ENCFF381NDD.bw",
+    "expected_md5": "f4d6c7f5a2940fddc57929ca8d71d84d",
+    "got_md5": "f4d6c7f5a2940fddc57929ca8d71d84d",
+    "match": true
+  },
+  {
+    "accession": "ENCFF607SUJ",
+    "path": "data/raw/K562/K562_H3K4me1_ENCFF607SUJ.bw",
+    "expected_md5": "cae748ab79605c71e659f05c871e187b",
+    "got_md5": "cae748ab79605c71e659f05c871e187b",
+    "match": true
+  },
+  {
+    "accession": "ENCFF253TOF",
+    "path": "data/raw/K562/K562_H3K4me3_ENCFF253TOF.bw",
+    "expected_md5": "2bf6f3904a5d1a23828fc38edb509497",
+    "got_md5": "2bf6f3904a5d1a23828fc38edb509497",
+    "match": true
+  },
+  {
+    "accession": "4DNFIXU7QLG6",
+    "path": "data/raw/K562/K562_IS_4DNFIXU7QLG6.bw",
+    "expected_md5": "f87cf5f400062f4049f962e38c324262",
+    "got_md5": "f87cf5f400062f4049f962e38c324262",
+    "match": true
+  },
+  {
+    "accession": "ENCFF320RTQ",
+    "path": "data/raw/K562/cohesin/ENCFF320RTQ.bigWig",
+    "expected_md5": "ee3fe0518f4a8de1483b4d0d97e932f9",
+    "got_md5": "ee3fe0518f4a8de1483b4d0d97e932f9",
+    "match": true
+  }
+]

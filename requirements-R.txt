@@ -1,0 +1,29 @@
+# EpiInsula figure-rendering environment (R).
+#
+# Main figures 1-6 and every supplementary figure/table are built with ggplot2;
+# only Figure 7 is assembled in matplotlib (see requirements.txt).
+#
+# Tested with R 4.5.3 and the versions below.
+#
+#   Rscript -e 'install.packages(c("ggplot2","patchwork","scales","jsonlite","png",
+#                                  "tidyr","dplyr","textshaping","ragg","ggrepel"))'
+#
+# package      tested version   used for
+# ------------ ---------------- --------------------------------------------------
+# ggplot2      4.0.3            all panels
+# patchwork    1.3.2            panel composition
+# scales       1.4.0            axis formatting
+# jsonlite     2.0.0            reading the analysis JSON
+# png          0.1.9            embedding the rendered browser panels
+# tidyr        1.3.2            reshaping the figure tables
+# dplyr        1.2.1            reshaping the figure tables
+# textshaping  1.0.5            per-glyph placement of track labels (Fig 1); avoids
+#                               the cairo kerning artefact on strings such as CTCF
+# ragg         1.5.2            600 dpi PNG output in figure_theme.R
+# ggrepel      0.9.8            non-overlapping point labels
+# grid         (base)           low-level layout
+#
+# System requirements for Figure 1 only:
+#   - the Arial font family must be installed and visible to R
+#   - ghostscript (`gs`), used by build_fig1.sh to outline fonts in the final PDF
+#     (override the binaries with the RSCRIPT and GS environment variables)

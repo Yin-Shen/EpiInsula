@@ -1,123 +1,343 @@
-# EpiInsula
+# EpiInsula — manuscript code and figure data
 
 **Cell-type-specific prediction of the Hi-C insulation score from epigenomic tracks.**
 
-![Python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-%E2%89%A52.0-ee4c2c)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Models](https://img.shields.io/badge/checkpoints-60%20(4%C3%975%C3%973)-informational)
+This archive contains the code behind every number and figure of the EpiInsula manuscript —
+model, training, the five-fold out-of-fold protocol, all comparison methods, the statistics,
+and the build scripts for main figures 1–7 and supplementary figures/tables SF1–SF3, ST1–ST2 —
+**together with the figure-input data**, so every published figure can be re-rendered from this
+package alone.
 
-EpiInsula is a compact **1-D dilated residual convolutional network (583,681 parameters)**
-that regresses the 10-kb Hi-C **insulation score** from six cell-type-specific epigenomic
-tracks — ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac and RAD21 — over a **±700-kb window**,
-training **one model per cell line**. It is evaluated by a leakage-controlled,
-chromosome-balanced **five-fold out-of-fold** protocol, benchmarked against published
-TAD/boundary methods and learned baselines under a single identical contract, and
-extended to unseen cell types by a zero-label batch-norm recalibration plus a
-1%-label fine-tune.
+Verified before release: all twelve items were re-rendered from a fresh copy of this package, with
+no downloaded data and no GPU, and compared against the published figures. Ten of the twelve PNGs
+are **pixel-identical** (0 differing pixels) and both supplementary TSVs are byte-identical; the
+PDFs rasterise to 0 differing pixels as well — the PDF files themselves differ only in the creation
+timestamp cairo embeds, so they are not byte-reproducible.
 
-<p align="center">
-  <img src="assets/overview.png" alt="EpiInsula overview: task, model, evaluation and analysis roadmap" width="620">
-</p>
+Two items differ from the first release on purpose. **Supplementary Table S2** now names the Fig 5B
+resolution control by its own accession (GM12878 bulk Micro-C, GEO GSE225201) instead of a Rao 2014
+in situ Hi-C set that no analysis here uses. **Figure 7** is now rasterised at 600 dpi: the PDF used
+to be written without a dpi argument, so matplotlib downsampled the 600-dpi browser panel to 100 dpi.
+Its vector panels are unchanged (0 differing pixels at 150 dpi) and every plotted value is identical.
 
-## Highlights
+This holds in the environment the figures were rendered in: R 4.5.3 with `ragg`, and
+**matplotlib 3.8.4** for Figure 7. `rebuild_figures.sh` checks that environment before rendering and
+refuses rather than producing a figure that silently differs.
 
-- **Leakage-controlled benchmark.** Chromosome-balanced five-fold outer cross-validation
-  scores every autosomal bin out-of-fold exactly once, with all input/target scalers fit
-  on training chromosomes only. Every reported number uses this estimator.
-- **Ranks first in every cell line.** Under one identical contract, EpiInsula beats four
-  published TAD/insulation methods (CT-TADB, EpiTADformer, preciseTAD, pTADS) and four
-  learned baselines (MLP, SimpleCNN, XGBoost, Ridge) in all four cell lines.
-- **Interpretable read-out.** A confidence-interval-bearing leave-one-track-out analysis
-  quantifies each track's necessity and corrects magnitude-based saliency.
-- **Honest, label-efficient transfer.** Zero-shot transfer to unseen cell types is bounded
-  by a model-free biological ceiling; a zero-label batch-norm recalibration plus **1% target
-  labels** recover most of within-cell accuracy.
+Snapshot date: 2026-07-24.
 
-## Results
+---
 
-Cell-internal, out-of-fold pooled Pearson *r* (3-seed prediction average):
+## 1. Rebuild every figure
 
-| Cell line | EpiInsula | Runner-up (EpiTADformer) |
-|-----------|:---------:|:------------------------:|
-| H1-hESC   | **0.792** | 0.761 |
-| GM12878   | **0.781** | 0.723 |
-| IMR-90    | **0.861** | 0.830 |
-| K562      | **0.775** | 0.738 |
-| **Mean**  | **0.802** | 0.763 |
+```bash
+unzip EpiInsula_code_20260724.zip && cd EpiInsula_code_20260724
+bash rebuild_figures.sh              # all twelve items -> figures/main_v3_R/
+bash rebuild_figures.sh Fig3 SF1     # or just some of them
+```
 
-EpiInsula ranks first among all nine methods in every cell line. Full per-method,
-per-chromosome and boundary-F1 comparisons, with paired significance testing, are in the
-paper (Figure 3).
+Needs R ≥ 4.5 with the packages in `requirements-R.txt`, and for Figure 7 a Python with
+**matplotlib 3.8.4** (`pip install -r requirements-figures.txt`). Point `RSCRIPT` and `PGT_PYTHON` at
+the right binaries if they are not on `PATH`. The script runs a preflight (interpreters, R packages,
+matplotlib version, Arial availability) and aborts if the environment would change the output;
+`--no-preflight` overrides. Figure 1 uses Arial; `OUTLINE=1` additionally converts its glyphs to
+paths with ghostscript (`GS`), which the published PDF does not have.
 
-## Method at a glance
+No download and no GPU are needed for this: the tables each figure reads are in the package
+(§4). Retraining the models, recomputing those tables from the raw predictions, or rebuilding the
+genome-browser panels does need the public data — see `REPRODUCE.md`.
+
+## 2. Method at a glance
 
 | | |
 |---|---|
-| Inputs | 6 epigenomic tracks × 1400 bins (±700 kb, 1 kb/bin) → tensor `(6, 1400)` |
+| Inputs | 6 cell-type-specific epigenomic tracks (ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac, RAD21) × 1400 bins (±700 kb at 1 kb/bin) → tensor `(6, 1400)` |
 | Target | 10-kb Hi-C insulation score at the window centre |
-| Model | 1-D dilated residual CNN, width 128, 8 residual blocks (dilations 1→128), center-bin ‖ global-mean pooling, MLP head |
-| Parameters | 583,681 |
-| Training | One model per cell line; `lr=3e-4`, `dropout=0.3`, `weight_decay=1e-3` |
-| Evaluation | 22 autosomes → 5 chromosome-disjoint folds; 3 seeds {42, 13, 99} = 60 checkpoints |
+| Model | 1-D dilated residual CNN, width 128, 8 residual blocks (dilations 1→128), centre-bin ‖ global-mean pooling, MLP head; **583,681 parameters** |
+| Training | One model per cell line; `lr=3e-4`, `dropout=0.3`, `weight_decay=1e-3`, train-only input/target scalers |
+| Evaluation | 22 autosomes → 5 chromosome-disjoint outer folds; every autosomal bin scored out-of-fold exactly once; seeds {42, 13, 99} → 60 checkpoints |
+| Cell lines | H1-hESC, GM12878, IMR-90, K562 |
 
-## Installation
+The primary estimand is the **seedwise mean**: pooled out-of-fold Pearson *r* computed per seed,
+then averaged over the three seeds. The 3-seed prediction average (ensemble) is reported only as a
+secondary quantity. Figures 2, 3 and 6 all use the seedwise estimand.
+
+Pooled out-of-fold Pearson *r*, seedwise mean over seeds {42, 13, 99}
+(`results/deepis_direct/fig3/panelA_pearson.csv`, shipped; regenerated by `fig3_comparison_data.py`):
+
+| Cell line | EpiInsula | Best control | n (OOF bins) |
+|-----------|:---------:|:-------------|:------------:|
+| H1-hESC   | **0.792** | CT-TADB 0.716 | 254,834 |
+| GM12878   | **0.781** | CT-TADB 0.722 | 258,012 |
+| IMR-90    | **0.861** | CT-TADB 0.793 | 256,850 |
+| K562      | **0.775** | MLP 0.643     | 258,635 |
+
+Comparison set: EpiInsula plus seven task-matched controls — three published TAD/insulation methods
+(CT-TADB, preciseTAD, pTADS) and four learned baselines (MLP, SimpleCNN, XGBoost, Ridge). The
+published methods are **same-input re-implementations** (identical 6 tracks, ±700 kb window,
+identical folds and seeds), not re-runs of the original authors' pipelines. All controls are run at
+3 seeds under the identical contract. `src/deepis_direct/backbones.py` registers further
+architectures evaluated during development; only the methods above are reported.
+
+## 3. Environment
+
+**(a) Figures — R ≥ 4.5** (main figures 1–6 and every supplement are ggplot2)
 
 ```bash
-git clone https://github.com/Yin-Shen/EpiInsula.git
-cd EpiInsula
+Rscript -e 'install.packages(c("ggplot2","patchwork","scales","jsonlite","png",
+                               "tidyr","dplyr","textshaping","ragg","ggrepel"))'
+```
+Tested versions in `requirements-R.txt`. Figure 1 also needs the **Arial** font and **ghostscript**.
+
+**(b) Training / evaluation / statistics — Python ≥ 3.10** (formal runs: 3.13.12)
+
+```bash
 pip install -r requirements.txt
 ```
+`requirements.clean-oof.direct.txt` pins the environment the reported runs executed in
+(torch 2.11.0+cu130); `requirements.clean-oof.lock.txt` is the full transitive freeze. A CUDA GPU
+is needed only for training (~370 s per run on an RTX 5090; 60 runs for the main model).
 
-Requires Python ≥ 3.10 and PyTorch ≥ 2.0 (a CUDA GPU is recommended for training).
-
-## Data
-
-Input epigenomic tracks are obtained from ENCODE and the insulation-score target is
-derived from 4D Nucleome Hi-C contact matrices. Accessions for all four cell lines
-(H1-hESC, GM12878, IMR-90, K562) are listed in `configs/` and in Supplementary
-Table S2 of the paper. Download and preprocess with:
+**(b2) Figure 7 — pinned matplotlib**
 
 ```bash
-bash scripts/download_data.sh
+pip install -r requirements-figures.txt   # matplotlib==3.8.4
 ```
+Other versions change text metrics and shift the panel layout by a few pixels; `fig7_compose.py`
+aborts unless `EPIINSULA_ALLOW_MPL_MISMATCH=1` is set. The plotted values are unaffected.
 
-## Usage
-
-The core model, data pipeline, training, evaluation and cross-cell transfer code live in
-`src/`. Train one model on the clean protocol — this writes `best.pt`,
-`test_predictions.npz` and `summary.json` under `results/deepis_direct/`:
+**(c) Genome-browser panels — pyGenomeTracks** (only to rebuild the Fig 5 / Fig 7 browser images
+from Hi-C matrices; the rendered panels are shipped)
 
 ```bash
-python -m src.deepis_direct.train \
-    --cells gm12878 --variant win1m --coarse-half-kb 700 \
-    --input-scaling train_robust --seed 42
+pip install pyGenomeTracks cooler        # tested: pyGenomeTracks 3.9, cooler 0.10.4
 ```
 
-Each run reports its out-of-fold metrics in `summary.json`. The numbered scripts in
-`scripts/` (`00_…` → `5x_…`) implement the full data-build → train → evaluate →
-transfer pipeline (e.g. `10_build_processed.py`, `20_train_baseline.py`,
-`30_eval_baseline.py`, `51_eval_transfer_matrix.py`); `configs/` holds the reference
-hyperparameters (`width=128`, `dropout=0.3`, `lr=3e-4`, `±700 kb` window).
+### Paths
 
-## Repository layout
+Nothing hard-codes a machine path. Each script resolves the package root from its own location,
+overridable by environment variable:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `EPIINSULA_ROOT` | package root | derived from the script's own path (Python) / `normalizePath(".")` (R) |
+| `PGT_PYTHON` | Python with matplotlib / pyGenomeTracks | `sys.executable` |
+| `RSCRIPT`, `GS` | Rscript / ghostscript (Fig 1) | `Rscript`, `gs` |
+| `EPIINSULA_GENE_BED` | protein-coding gene BED | `data/annotation/genes_pc.bed` (shipped) |
+| `EPIINSULA_MICROC_GM12878` | GM12878 Micro-C `.mcool` (Fig 5B browser) | `data/raw/microc/GM12878_microc.mcool` |
+| `EPIINSULA_HIC_IMR90`, `EPIINSULA_HIC_K562` | 4DN `.mcool` (Fig 7 browser) | `data/raw/hic_4dn/<accession>.mcool` |
+
+For anything other than `rebuild_figures.sh`, run from the package root with `PYTHONPATH` set to it:
+
+```bash
+export EPIINSULA_ROOT="$PWD"; export PYTHONPATH="$PWD"
+```
+`scripts/`, `scripts/deepis_direct/` and `scripts/deepis_direct/figures_v3/` are namespace packages
+(no `__init__.py`); the relative layout must be preserved.
+
+## 4. Layout
 
 ```
-src/        model, data, training, evaluation and cross-cell transfer code
-scripts/    data download and the numbered data → train → evaluate pipeline
-configs/    reference configurations and data accessions
-assets/     overview figure and documentation assets
+rebuild_figures.sh     one-shot re-render of all twelve items
+src/deepis_direct/     model, data pipeline, training, comparison-method backbones,
+                       learned baselines, boundary caller, gap-aware genomic resampling
+src/data/, src/utils/  bigWig -> HDF5 builders, split indices, config helpers
+scripts/               data download, sanity check, HDF5 build/verify
+scripts/deepis_direct/ five-fold outer-CV control plane, comparison-method campaigns,
+                       figure-data reductions, browser-panel builders
+  .../figures_v3/      comparison-method queues + attribution/significance computations
+  .../figures_v3_R/    ggplot2 builders for Fig1-Fig6, SF1-SF3, ST1-ST2, shared theme
+tests/                 unit tests (52; expect 42 passed, 10 skipped without built data)
+configs/               base configuration + the four per-cell input manifests
+data/annotation/       protein-coding gene BED used by the locus-screening scripts
+
+--- figure data, at the repo-relative paths the scripts expect ---
+figures/main_v3_R/fig2_data/     Fig 2 and SF2 tables (panelC_all.csv is 1,028,332 OOF loci)
+figures/main_v3/fig4_data.json   per-fold attribution profiles behind Fig 4A
+results/deepis_direct/fig3/      Fig 3 accuracy, boundary-F1 and paired-difference tables
+results/deepis_direct/fig7/      Fig 4 and Fig 6 tables; the four per-locus dose .npz for Fig 4C
+results/deepis_direct/fig7_transfer/    transfer matrix, AdaBN and few-shot JSON (Fig 6 upstream)
+results/deepis_direct/revision/  channel-ablation JSON + the tidy tables for Fig 4B and SF3
+results/deepis_direct/supplement/       SF1 decomposition table
+results/deepis_direct/clean_outer_cv/   out-of-fold analysis JSON/CSV + the 60-run job manifest
+results/deepis_direct/fig7_*.json       Fig 7 method predictions and genome-wide recovery
+scratch_fig5/, scratch_fig7/     the pre-rendered genome-browser panels Fig 5 and Fig 7 embed
+figure_data/                     two tables added for this release (see §5)
 ```
 
-## Citation
+Directory and file names are kept as they were when the reported runs executed, so the code stays
+consistent with the frozen run manifests. `figures_v3`, `figures_v3_R` and the `fig7_*` prefix are
+historical; §6 is authoritative for which script builds which figure.
 
-If you use EpiInsula, please cite:
+## 5. Where each figure's data comes from
+
+Two different questions, both answered by measurement:
+
+**(i) Does the figure re-render from this package?** Yes for all twelve — 0 differing pixels (§1).
+
+**(ii) Can the table behind the figure be recomputed from the original predictions?** Tested by
+re-running each reduction against the 60 + 360 run directories on the reference machine and
+comparing to the shipped table with md5:
+
+| Regenerated by | Output | Result |
+|---|---|---|
+| `figures_v3_R/fig2_prep.py` (60 npz) | Fig 2 / SF2 `panelA.csv`, `panelB.csv`, `panelC_all.csv` | **byte-identical** (`panelC_all_stats.json` differs only in the last float digit, e.g. slope 0.94961118202495**28** vs **23**) |
+| `fig3_comparison_data.py` (380 npz) | Fig 3 `panelA_pearson.csv`, `panelB_boundary.csv`, `panelC_delta.csv` | **byte-identical**, including the block-bootstrap CIs and BH-FDR |
+| the same run | `fig3_comparison_data.json` | every numeric field identical; only the free-text `calibration` field differs, because this package corrects it (the original said every method was a 3-seed prediction average, whereas panel A is the seedwise mean) |
+| `fig4_reduce_panels.py` | Fig 4 `interp_distance_clean.csv`, `dose_clean_ci.csv`, `dissociation_clean.csv` | **byte-identical** |
+| `fig6_prep_transfer_csv.py` | Fig 6 `panelA_matrix.csv`, `panelB_adabn.csv`, `ceiling.csv` | **byte-identical** |
+| `fig7_quantify.py` | Fig 7 `fig7_col3a1_methodpreds.json`, `fig7_recovery.json` | **byte-identical** |
+| `supp_g4_decomposition.py` | SF1 `g4_decomposition.csv` | **byte-identical** |
+
+Not recomputable from what survives: Fig 6's few-shot panel and Fig 4B / SF3 (§7.1, §7.2); their
+upstream run directories were deleted. Fig 4E needs a forward pass over the 60 shipped-elsewhere
+checkpoints (`interp_clean_recompute.py`); the checkpoints exist on the reference machine but are
+far too large to ship. The Fig 5 and Fig 7A browser panels need the Hi-C/Micro-C matrices.
+
+| Class | Meaning |
+|---|---|
+| **shipped** | the table is in this package; the figure re-renders with no external input |
+| **CPU-regenerable** | a packaged script recomputes it from the 60 + 360 run directories (~70 GB of `test_predictions.npz`), no GPU |
+| **needs raw data** | needs the public bigWig / Hi-C files (`DATA_DOWNLOAD.md`) |
+| **needs GPU re-run** | the underlying per-run predictions no longer exist and would have to be retrained |
+
+| Figure | Input | Class |
+|---|---|---|
+| Fig 1 | none (schematic) | — |
+| Fig 2, SF2 | `fig2_data/panel{A,B,C_all}.csv` | shipped; CPU-regenerable via `figures_v3_R/fig2_prep.py` |
+| Fig 3 | `fig3/panel{A_pearson,B_boundary,C_delta}.csv` | shipped; CPU-regenerable via `fig3_comparison_data.py` |
+| Fig 4A/C/D | `fig7/interp_distance_clean.csv`, `dose_clean_ci.csv`, `dissociation_clean.csv` | shipped; CPU-regenerable via `fig4_reduce_panels.py` from the shipped `fig4_data.json` and `interp_perlocus_*.npz` |
+| Fig 4B, SF3 | `revision/tidy/*.csv` | shipped; the upstream `ABL_*`/`FINAL_*` runs no longer exist → **needs GPU re-run** to recompute (see §7.2) |
+| Fig 4E | `fig7/interp_nonlin_clean.csv` | shipped; its only writer is `interp_clean_recompute.py`, which runs a forward pass over the 60 checkpoints (they exist but are not shipped) |
+| Fig 5 | two browser PNGs in `scratch_fig5/` | shipped; rebuilding the PNGs needs the Hi-C/Micro-C `.mcool` (**needs raw data**) |
+| Fig 6 A/B/ceiling | `fig7/panel{A_matrix,B_adabn}.csv`, `ceiling.csv` | shipped; CPU-regenerable via `fig6_prep_transfer_csv.py` from the shipped transfer JSONs |
+| Fig 6 few-shot | `fig7/panelC_fewshot.csv` | shipped; **needs GPU re-run** to recompute (see §7.1) |
+| Fig 7 | `fig7_col3a1_methodpreds.json`, `fig7_recovery.json`, browser PNG, `figure_data/fig7_panelBC_cache.json` | shipped; panels B/C use the raw bigWig/`.mcool` when all of them are present and the cache otherwise (`EPIINSULA_FIG7_FORCE_CACHE=1` pins the cache) |
+| SF1 | `supplement/g4_decomposition.csv` | shipped; CPU-regenerable via `supp_g4_decomposition.py` from the shipped `clean_oof_seedwise.csv` |
+| ST1, ST2 | none (tables are literals in the R scripts) | — |
+
+Every shipped data file is byte-identical to the working repository, so none of the analysis output
+was touched in packaging. One consequence: `fig7_transfer/transfer_matrix_choiceB.json` still carries
+its original key name for the transfer-versus-conservation control (`landmine_check_…`, internal
+review shorthand), while `fig7_transfer_matrix.py` now writes it as `transfer_vs_conservation_check`.
+The contents are the same and nothing in the package reads that key.
+
+Two files were added for this release, both derived from artefacts already in the project:
+
+- `figure_data/fig7_panelBC_cache.json` — the ten bigWig means and two 50-point coverage profiles
+  Figure 7 panels B and C reduce from the raw files. `fig7_compose.py` reads the cache when present
+  and computes from the raw files when it is not; the values are identical either way.
+- `figure_data/fewshot_perrun_pearson.csv` — the per-run test Pearson of all 480 few-shot runs
+  (4 targets × 4 budgets × 2 arms × 5 folds × 3 seeds), recovered from the archived run summaries,
+  so the few-shot panel can be inspected run by run (see §7.1 for what it does and does not settle).
+
+## 6. Figure → script map
+
+| Item | Content | Build script | Data-preparation script |
+|---|---|---|---|
+| Fig 1 | Task, model, five-fold protocol, roadmap (schematic) | `figures_v3_R/fig1_overview.R` (via `build_fig1.sh`) | — |
+| Fig 2 | Within-cell accuracy and calibration, per chromosome | `figures_v3_R/fig2_prediction.R` | `figures_v3_R/fig2_prep.py` |
+| Fig 3 | Comparison vs seven task-matched controls; accuracy + boundary F1 + paired significance | `figures_v3_R/fig3_comparison.R` | `fig3_comparison_data.py`, `figures_v3/fig3_significance.py` |
+| Fig 4 | Leave-one-track-out read-out: necessity, spatial decay, dose, dissociation, non-linearity | `figures_v3_R/fig4_interp_clean.R` | `fig4_reduce_panels.py` (A/C/D), `export_tidy.py --only-ablation` (B), upstream `figures_v3/fig4_attribution.py`, `interp_clean_recompute.py`, `analyze_channel_ablation_deviation.py` |
+| Fig 5 | Within-cell fidelity: chr10 multi-domain browser + BCL6 locus with same-cell Micro-C | `figures_v3_R/fig5_biology.R` | locus selection `fig5_search_strong.py`; panels `fig5_panelA_browser.py`, `fig5_panelB_browser.py`; renderer `figures_v3_R/fig6_pgt_render.py` |
+| Fig 6 | Cross-cell transfer: pairwise matrix, biological ceiling, AdaBN, 1 % labels | `figures_v3_R/fig6_transfer.R` | `fig6_prep_transfer_csv.py`; upstream `fig7_transfer_matrix.py`, `fig7_adabn.py`, `fig7_fewshot.py`, `fig7_fewshot_analyze.py` |
+| Fig 7 | Cross-cell specificity at COL3A1: browser, copy-number control, method comparison, genome-wide recovery (n = 1559) | `fig7_compose.py` | `fig7_col3a1_browser.py`, `fig7_quantify.py`, `fig7_search_marker.py` |
+| SF1 | Consensus-relative decomposition control | `figures_v3_R/supp_g4.R` | `supp_g4_decomposition.py` |
+| SF2 | Per-chromosome accuracy | `figures_v3_R/supp_perchrom.R` | `figures_v3_R/fig2_prep.py` |
+| SF3 | Channel ablation on the raw insulation target | `figures_v3_R/supp_ablation.R` | `run_final_split.sh` → `run_channel_ablation.sh` → `analyze_channel_ablation_deviation.py` → `export_tidy.py --only-ablation` |
+| ST1 | Model architecture table | `figures_v3_R/ST1_model_architecture.R` | — |
+| ST2 | Data provenance table | `figures_v3_R/ST2_provenance.R` | — |
+
+`fig7_transfer_matrix.py`, `fig7_adabn.py` and `fig7_fewshot*.py` produce **Figure 6** data — the
+prefix predates the current figure numbering.
+
+## 7. Honest limits
+
+Everything below is about *recomputing* a number from scratch. Every figure in the manuscript
+re-renders from this package exactly as published; these are the points where the chain back to the
+original predictions is broken or provenance is weaker than the rest.
+
+1. **Figure 6, few-shot panel.** The campaign was run and its per-run metrics were archived, but the
+   per-run prediction tensors and checkpoints were deleted in a July-2026 cleanup, so the panel's
+   numbers cannot be recomputed without retraining (480 runs ≈ 45–50 GPU-hours). What survives is
+   each run's per-fold test Pearson, shipped here as `figure_data/fewshot_perrun_pearson.csv`
+   (480 rows, complete: 4 targets × 4 budgets × 2 arms × 5 folds × 3 seeds).
+   Averaging those per-fold values reproduces the published panel to within +0.001 … +0.024
+   (mean +0.009, largest for K562) but not exactly, because the published estimand pools the five
+   folds' predictions before correlating, and a pooled Pearson cannot be reconstructed from per-fold
+   correlations alone. `fig6_prep_transfer_csv.py` therefore regenerates the matrix, ceiling and
+   AdaBN panels byte-identically and deliberately refuses to write the few-shot panel rather than
+   substituting a different estimand.
+2. **Figure 4 panel B and SF3** come from the channel-ablation campaigns, run on a single split
+   (validation chr8, test chr10/16/20), not on the five-fold outer CV. All four arms (CTCF-out,
+   RAD21-out, ATAC-out, histones-out) were completed at three seeds — the "seed 42 only" notes in
+   `run_channel_ablation.sh` and in the `note` field of `revision/channel_ablation.json` predate the
+   completion and are stale; the stored `seeds` arrays contain three values for every cell and arm.
+   Note also that panel B (deviation target, `channel_ablation_deviation.json`, 2026-07-10, with
+   block-bootstrap CIs) and SF3 (raw-IS target, `channel_ablation.json`, 2026-07-02) are two
+   different campaigns. Those run directories were deleted;
+   regenerating them needs `run_final_split.sh` (the 6-track reference the deltas are measured
+   against), `build_ablation_caches.py`, then `run_channel_ablation.sh`.
+3. **SimpleCNN is not capacity matched.** Every other learned control sits within ±0.5 % of the
+   583,681-parameter reference (LSTM −0.2 %, GRU +0.1 %, RNN +0.1 %, TCN +0.5 %, MLP +0.2 %);
+   **SimpleCNN has 235,969 parameters, −59.6 %**. It is an architecture control (a plain three-layer
+   CNN), as `deep_baselines.py` states in its header; `tests/test_deep_baselines.py` exempts it from
+   the capacity assertion and prints every count. Wherever its score is reported, say so.
+4. **SF1 estimand.** `supp_g4_decomposition.py` reproduces the plotted values exactly. They are the
+   *seedwise, fold-block* incremental R² (per-fold values, Student-*t* interval over the five folds).
+   The project's analysis JSON also holds an *ensemble, pooled* variant of the same quantity, which
+   differs in magnitude and in which cells are significant; the sign pattern (only IMR-90 positive)
+   is the same under both. Whichever variant is plotted must be named on the axis and used
+   consistently in the text.
+5. **The Fig 5B resolution control is GM12878 bulk Micro-C, GEO GSE225201** (hg38, 1 kb). It is the
+   same cell type at higher resolution, so it rules out a low-resolution or restriction-protocol
+   artefact; it is not independent biology, an independent laboratory, or generalisation evidence.
+   The rendered panel is shipped; rebuilding it needs that ~11 GB map, whose path is configurable
+   via `EPIINSULA_MICROC_GM12878`.
+6. **Figure 7 panel D is scored at a locus that was selected on the outcome.** The COL3A1 locus was
+   retained by `fig7_search_marker.py` precisely because no comparison method calls the boundary
+   there (`comp_correct → continue` in its screen), and panel D then compares methods at that locus.
+   The unbiased evidence for the same claim is panel E, the genome-wide cell-specific boundary
+   recovery over n = 1559 boundaries. The caption should say the locus was outcome-selected.
+
+7. **Typography is mixed across the published set, and no document said so.** `figure_theme.R` sets
+   `BASE_FAMILY <- "sans"`, which the machine resolves to DejaVu Sans for the `ragg` PNGs while
+   `cairo_pdf` embeds Arial — so Fig 2–6 and the supplements are DejaVu Sans in PNG and Arial in PDF.
+   Figures 1 and 7 request Arial explicitly and are Arial in both. Making this uniform would change
+   the published rasters, so it is documented rather than fixed here.
+
+8. **Figures 2 and 3 report the same estimand with a ≤ 4.4 × 10⁻⁴ offset.** Fig 2 de-standardises each
+   fold's predictions with that fold's target scaler before concatenating (`fig2_prep.py`), whereas
+   Fig 3 concatenates `pred_std` directly (`fig3_comparison_data.py`). Because the per-fold scalers
+   differ, the two pooled Pearson values are not identical: K562 0.7756 vs 0.7752, and the offset has
+   the same sign in all four cells (+2 × 10⁻⁵ … +4.4 × 10⁻⁴) on an identical locus set. The manuscript
+   quotes the Fig 3 values. One of the two paths should become the single source.
+
+9. **The Fig 1 ghostscript step never touched the released PDF.** The published `Fig1.pdf` embeds
+    four Arial subsets, i.e. it is the direct `cairo_pdf` output; the outlining pass is therefore
+    opt-in here (`OUTLINE=1`) so that a default run reproduces the released file exactly.
+
+10. **Two provenance gates are inert on a fresh reproduction.** `verify_clean_outer_artifacts.py`
+   compares a replay against freeze manifests written when a release is frozen; it now reports them
+   as skipped rather than failing. `export_tidy.py` reads ten analysis JSONs of which this package
+   produces one — run it as `export_tidy.py --only-ablation`.
+
+## 8. Reproduction beyond the figures
+
+`REPRODUCE.md` gives the end-to-end chain: download → HDF5 build → 60 outer-CV runs → comparison
+campaigns → figure tables → figures. `DATA_DOWNLOAD.md` lists every accession.
+
+```bash
+python -m pytest tests -q          # expect: 42 passed, 10 skipped
+```
+
+## 9. Citation
 
 > Jin Y\*, Chen T\*, Gao J, Tong M, Xu G, Zhang X, Liu W†, Shen Y†.
-> *EpiInsula: reproducible cell-type-specific prediction of the Hi-C insulation
-> score from epigenomic tracks, with a biology-bounded, label-efficient extension
-> to unseen cell types.* (2026). *(\* equal contribution; † corresponding authors)*
+> *EpiInsula: reproducible cell-type-specific prediction of the Hi-C insulation score from
+> epigenomic tracks, with a biology-bounded, label-efficient extension to unseen cell types.*
+> (2026). (\* equal contribution; † corresponding authors)
 
-## License
+## 10. License
 
-Released under the MIT License — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

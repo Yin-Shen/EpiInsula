@@ -1,0 +1,385 @@
+{
+  "generated": "2026-06-26",
+  "purpose": "Frozen provenance for the rebuilt clean DeepIS-Direct training data (per-cell, no transfer).",
+  "verification_artifacts": {
+    "structural": "reports/verify_clean_data_20260626.json",
+    "md5_28_files": "reports/md5_verify_28files_20260626.json (28/28 match official)",
+    "signal_provenance": "H1 CTCF & K562 ATAC channels Pearson=1.000 vs corrected files (adversarial workflow)"
+  },
+  "known_flags": [
+    "IMR-90 ATAC ENCFF282RNO is a nuclear-fraction sample (not standard whole-cell); retained, flagged.",
+    "IMR-90 H3K4me3 RobustScaler degenerate (scale_=1.0); arcsinh transform in the loader largely compensates.",
+    "chr22 retains ~63-65% of bins (mappability-driven, consistent across all 4 cells).",
+    "Deprecated/wrong files moved to data/raw/_deprecated_quarantine_20260626/."
+  ],
+  "cells": {
+    "h1hesc": {
+      "cell": "H1-hESC",
+      "h5_path": "data/processed/joint_v8_h1hesc_unified.h5",
+      "h5_size_bytes": 5340473717,
+      "h5_sha256": "6232445f253a492f31e11a7e3f59bcbbb56b9a1306ce3737baf4de2c7abbbdfe",
+      "n_samples": 271330,
+      "channel_order": [
+        "ATAC-seq",
+        "CTCF",
+        "H3K4me1",
+        "H3K4me3",
+        "H3K27ac",
+        "RAD21",
+        "SEQ_A",
+        "SEQ_C",
+        "SEQ_G",
+        "SEQ_T",
+        "SEQ_CPG"
+      ],
+      "inputs": {
+        "ATAC-seq": {
+          "accession": "4DNFICPNO4M5",
+          "source": "4DN",
+          "official_md5": "86ee7bcc6a9071e05dc33bf254738b85",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_ATAC-seq_4DNFICPNO4M5.bw",
+          "assay": "ATAC-seq",
+          "target": "ATAC-seq",
+          "biosample_note": "undifferentiated H1-hESC (Tier 1) ATAC-seq; verified 2026-06-26"
+        },
+        "CTCF": {
+          "accession": "ENCFF038RVZ",
+          "source": "ENCODE",
+          "official_md5": "73042cf4c931291548ea932eeaf0f7e9",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_CTCF_ENCFF038RVZ.bigWig",
+          "assay": "ChIP-seq",
+          "target": "CTCF",
+          "biosample_note": "H1-hESC CTCF (ENCODE); corrected post-audit; H5 channel Pearson=1.000 vs this file"
+        },
+        "H3K27ac": {
+          "accession": "4DNFIRN137C9",
+          "source": "4DN",
+          "official_md5": "610953ce95731f9efd4f71b0a58b6c9d",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_H3K27ac_4DNFIRN137C9.bw",
+          "assay": "ChIP-seq",
+          "target": "ChIP-seq",
+          "biosample_note": "undifferentiated H1-hESC (Tier 1) H3K27ac; verified 2026-06-26"
+        },
+        "H3K4me1": {
+          "accession": "4DNFIDPEPJ5B",
+          "source": "4DN",
+          "official_md5": "248273f6f3f63d43cfad75c292b5c677",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_H3K4me1_4DNFIDPEPJ5B.bw",
+          "assay": "ChIP-seq",
+          "target": "ChIP-seq",
+          "biosample_note": "undifferentiated H1-hESC (Tier 1) H3K4me1; verified 2026-06-26"
+        },
+        "H3K4me3": {
+          "accession": "4DNFIQP1BBB3",
+          "source": "4DN",
+          "official_md5": "85ccf9a27d6d5f48a38a3ac974e5bcfc",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_H3K4me3_4DNFIQP1BBB3.bw",
+          "assay": "ChIP-seq",
+          "target": "ChIP-seq",
+          "biosample_note": "undifferentiated H1-hESC (Tier 1) H3K4me3; verified 2026-06-26"
+        },
+        "IS": {
+          "accession": "4DNFIUK3UVZX",
+          "source": "4DN",
+          "official_md5": "dccdec35cf09b3b9e080dcc20a08ab2a",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/H1-hESC_IS_4DNFIUK3UVZX.bw",
+          "assay": "in situ Hi-C",
+          "target": "in situ Hi-C",
+          "biosample_note": "undifferentiated H1-hESC (Tier 1) in-situ Hi-C insulation; verified 2026-06-26"
+        },
+        "RAD21": {
+          "accession": "ENCFF791XXJ",
+          "source": "ENCODE",
+          "official_md5": "51af4152ae9c8f999c6d8b1828066b09",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/H1-hESC/cohesin/ENCFF791XXJ.bigWig",
+          "assay": "ChIP-seq",
+          "target": "RAD21",
+          "biosample_note": "H1-hESC; ENCODE/4DN metadata biosample matches; md5 verified"
+        }
+      }
+    },
+    "gm12878": {
+      "cell": "GM12878",
+      "h5_path": "data/processed/joint_v8_gm12878_unified.h5",
+      "h5_size_bytes": 5370751856,
+      "h5_sha256": "b13e9fa2b1d81cd895a38452ac9dc7487eecafc71614d78fbdc5740b2bc63e3a",
+      "n_samples": 275008,
+      "channel_order": [
+        "ATAC-seq",
+        "CTCF",
+        "H3K4me1",
+        "H3K4me3",
+        "H3K27ac",
+        "RAD21",
+        "SEQ_A",
+        "SEQ_C",
+        "SEQ_G",
+        "SEQ_T",
+        "SEQ_CPG"
+      ],
+      "inputs": {
+        "ATAC-seq": {
+          "accession": "ENCFF603BJO",
+          "source": "ENCODE",
+          "official_md5": "7729f7175175ba9a0fd08222b1800b7b",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_ATAC-seq_ENCFF603BJO.bw",
+          "assay": "ATAC-seq",
+          "target": null,
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "CTCF": {
+          "accession": "ENCFF734CUT",
+          "source": "ENCODE",
+          "official_md5": "b68aeffbebeae3d03e734b51f43c0cb8",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_CTCF_ENCFF734CUT.bw",
+          "assay": "ChIP-seq",
+          "target": "CTCF",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K27ac": {
+          "accession": "ENCFF469WVA",
+          "source": "ENCODE",
+          "official_md5": "8dd4ff50d61a6901aa31453a26a31ccd",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_H3K27ac_ENCFF469WVA.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K27ac",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me1": {
+          "accession": "ENCFF564KBE",
+          "source": "ENCODE",
+          "official_md5": "e9220caa09ae9faf57846163bfbb1c87",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_H3K4me1_ENCFF564KBE.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me1",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me3": {
+          "accession": "ENCFF287HAO",
+          "source": "ENCODE",
+          "official_md5": "275941db51969c8728538b38d09a8751",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_H3K4me3_ENCFF287HAO.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me3",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "IS": {
+          "accession": "4DNFIUNXO8CU",
+          "source": "4DN",
+          "official_md5": "7a6128fa1270a9a01922dc431e2111e5",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/GM12878_IS_4DNFIUNXO8CU.bw",
+          "assay": "in situ Hi-C",
+          "target": "in situ Hi-C",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "RAD21": {
+          "accession": "ENCFF571ZJJ",
+          "source": "ENCODE",
+          "official_md5": "5aa839a9cfe206ad5e002656d2c7a32d",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/GM12878/cohesin/ENCFF571ZJJ.bigWig",
+          "assay": "ChIP-seq",
+          "target": "RAD21",
+          "biosample_note": "GM12878; ENCODE/4DN metadata biosample matches; md5 verified"
+        }
+      }
+    },
+    "imr90": {
+      "cell": "IMR-90",
+      "h5_path": "data/processed/joint_v8_imr90_unified.h5",
+      "h5_size_bytes": 4939289587,
+      "h5_sha256": "254f3fb728e64f39fe6b9509b2ad6492fae61370c8e1699d95c20174fb5ed1b9",
+      "n_samples": 273692,
+      "channel_order": [
+        "ATAC-seq",
+        "CTCF",
+        "H3K4me1",
+        "H3K4me3",
+        "H3K27ac",
+        "RAD21",
+        "SEQ_A",
+        "SEQ_C",
+        "SEQ_G",
+        "SEQ_T",
+        "SEQ_CPG"
+      ],
+      "inputs": {
+        "ATAC-seq": {
+          "accession": "ENCFF282RNO",
+          "source": "ENCODE",
+          "official_md5": "2357c7ad34b5d457355d9785fd856d38",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_ATAC-seq_ENCFF282RNO.bw",
+          "assay": "ATAC-seq",
+          "target": null,
+          "biosample_note": "WARNING: IMR-90 ATAC is a NUCLEAR-FRACTION sample (ENCSR200OML, 'nuclear fraction and unspecified fraction'); not standard whole-cell. No genetic modification/treatment. Flagged, retained."
+        },
+        "CTCF": {
+          "accession": "ENCFF105FHL",
+          "source": "ENCODE",
+          "official_md5": "5523f7dec764fcd02114b8be1acdd1e9",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_CTCF_ENCFF105FHL.bw",
+          "assay": "ChIP-seq",
+          "target": "CTCF",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K27ac": {
+          "accession": "ENCFF699OAR",
+          "source": "ENCODE",
+          "official_md5": "776b2067439cdaeeab41f5a7958f5a76",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_H3K27ac_ENCFF699OAR.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K27ac",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me1": {
+          "accession": "ENCFF221MJG",
+          "source": "ENCODE",
+          "official_md5": "29060e98579e886c68e39aa0987a4208",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_H3K4me1_ENCFF221MJG.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me1",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me3": {
+          "accession": "ENCFF376ZIM",
+          "source": "ENCODE",
+          "official_md5": "fc2a0f0e187d9f3540a2074845a08ef9",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_H3K4me3_ENCFF376ZIM.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me3",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "IS": {
+          "accession": "4DNFIZFI8U3R",
+          "source": "4DN",
+          "official_md5": "b14c2d70a8e9cb0e13bf48bd3b94df78",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/IMR-90_IS_4DNFIZFI8U3R.bw",
+          "assay": "in situ Hi-C",
+          "target": "in situ Hi-C",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "RAD21": {
+          "accession": "ENCFF048PZI",
+          "source": "ENCODE",
+          "official_md5": "9b7869defc2518f9ebf7c09740040e85",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/IMR-90/cohesin/ENCFF048PZI.bigWig",
+          "assay": "ChIP-seq",
+          "target": "RAD21",
+          "biosample_note": "IMR-90; ENCODE/4DN metadata biosample matches; md5 verified"
+        }
+      }
+    },
+    "k562": {
+      "cell": "K562",
+      "h5_path": "data/processed/joint_v8_k562_unified.h5",
+      "h5_size_bytes": 5382674118,
+      "h5_sha256": "8a7b48b7f2447d1be4aaab6b1a3baf242674de87f106ea486bd4924f3c5ff690",
+      "n_samples": 275800,
+      "channel_order": [
+        "ATAC-seq",
+        "CTCF",
+        "H3K4me1",
+        "H3K4me3",
+        "H3K27ac",
+        "RAD21",
+        "SEQ_A",
+        "SEQ_C",
+        "SEQ_G",
+        "SEQ_T",
+        "SEQ_CPG"
+      ],
+      "inputs": {
+        "ATAC-seq": {
+          "accession": "ENCFF754EAC",
+          "source": "ENCODE",
+          "official_md5": "bf61985c545b61370f8004fada805109",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_ATAC-seq_ENCFF754EAC.bigWig",
+          "assay": "ATAC-seq",
+          "target": null,
+          "biosample_note": "K562 ATAC (ENCODE ENCSR483RKN); corrected post-audit; H5 channel Pearson=1.000 vs this file"
+        },
+        "CTCF": {
+          "accession": "ENCFF979PWH",
+          "source": "ENCODE",
+          "official_md5": "4a1da9d7819bc622c27cd60950d28abb",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_CTCF_ENCFF979PWH.bw",
+          "assay": "ChIP-seq",
+          "target": "CTCF",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K27ac": {
+          "accession": "ENCFF381NDD",
+          "source": "ENCODE",
+          "official_md5": "f4d6c7f5a2940fddc57929ca8d71d84d",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_H3K27ac_ENCFF381NDD.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K27ac",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me1": {
+          "accession": "ENCFF607SUJ",
+          "source": "ENCODE",
+          "official_md5": "cae748ab79605c71e659f05c871e187b",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_H3K4me1_ENCFF607SUJ.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me1",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "H3K4me3": {
+          "accession": "ENCFF253TOF",
+          "source": "ENCODE",
+          "official_md5": "2bf6f3904a5d1a23828fc38edb509497",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_H3K4me3_ENCFF253TOF.bw",
+          "assay": "ChIP-seq",
+          "target": "H3K4me3",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "IS": {
+          "accession": "4DNFIXU7QLG6",
+          "source": "4DN",
+          "official_md5": "f87cf5f400062f4049f962e38c324262",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/K562_IS_4DNFIXU7QLG6.bw",
+          "assay": "in situ Hi-C",
+          "target": "in situ Hi-C",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        },
+        "RAD21": {
+          "accession": "ENCFF320RTQ",
+          "source": "ENCODE",
+          "official_md5": "ee3fe0518f4a8de1483b4d0d97e932f9",
+          "local_md5_matches_official": true,
+          "local_path": "data/raw/K562/cohesin/ENCFF320RTQ.bigWig",
+          "assay": "ChIP-seq",
+          "target": "RAD21",
+          "biosample_note": "K562; ENCODE/4DN metadata biosample matches; md5 verified"
+        }
+      }
+    }
+  }
+}

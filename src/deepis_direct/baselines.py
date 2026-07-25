@@ -15,6 +15,8 @@ is touched once per method.
 """
 from __future__ import annotations
 
+import os
+
 import argparse
 import json
 from pathlib import Path
@@ -25,7 +27,7 @@ from sklearn.linear_model import Ridge
 
 from src.deepis_direct.data import DataConfig, load_cell_split
 
-ROOT = Path("/home/coder/DeepIS_v8")
+ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[2]))
 CHROM_NAME = {i: f"chr{i + 1}" for i in range(22)} | {22: "chrX"}
 # featurize() stacks 6 per-channel feature groups; CTCF is input channel index 1.
 _FEATURE_GROUPS = 6

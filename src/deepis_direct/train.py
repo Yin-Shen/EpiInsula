@@ -9,6 +9,8 @@ Run:
 """
 from __future__ import annotations
 
+import os
+
 import argparse
 import datetime as dt
 import hashlib
@@ -29,7 +31,7 @@ from torch import Tensor
 from src.deepis_direct.data import EPI_NAMES, DataConfig, DatasetBundle, build_datasets
 from src.deepis_direct.model import DilatedISRegressor, ModelConfig
 
-ROOT = Path("/home/coder/DeepIS_v8")
+ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[2]))
 
 
 def _sha256(path: Path) -> str:

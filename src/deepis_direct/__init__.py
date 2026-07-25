@@ -1,16 +1,8 @@
-"""EpiInsula: a clean, from-scratch direct epigenome -> insulation-score regressor.
+"""EpiInsula: direct regression of the Hi-C insulation score from epigenomic tracks.
 
-This package is intentionally isolated from every prior DeepIS branch
-(mapping_transfer / coi / der / transfer_v2 / mechanistic_insulation). It
-deliberately contains NONE of:
-  - cross-cell consensus M0,
-  - residual / deviation reparameterization,
-  - leave-one-cell-out as the headline task,
-  - differentiable loop-extrusion mechanistic bottleneck.
-
-The task is the simplest honest one: given the six cell-type-specific 1D
-epigenomic tracks (ATAC, CTCF, RAD21, H3K4me1, H3K4me3, H3K27ac) in a local
-window, directly regress the insulation score (IS) on the 10 kb grid.
+Given the six cell-type-specific 1-D epigenomic tracks (ATAC, CTCF, RAD21,
+H3K4me1, H3K4me3, H3K27ac) in a local window, the model directly regresses the
+insulation score (IS) on the 10 kb grid, one model per cell type.
 """
 from __future__ import annotations
 

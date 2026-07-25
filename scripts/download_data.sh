@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
-# DeepIS V8 一键数据下载脚本
-# 从 ENCODE 与 4DN Data Portal 下载全部原始 bigWig + hg38 参考基因组
+# EpiInsula raw-data download
+# Fetches every input bigWig from ENCODE, the Hi-C contact matrices from the 4DN
+# Data Portal, and the hg38 reference genome.
 #
-# 用法：
-#   bash scripts/download_data.sh             # 下载到 data/raw/
-#   bash scripts/download_data.sh --check     # 只校验不下载
-#   bash scripts/download_data.sh --skip-ref  # 跳过 hg38（如本机已有）
+# Usage:
+#   bash scripts/download_data.sh             # download into data/raw/
+#   bash scripts/download_data.sh --check     # verify only, download nothing
+#   bash scripts/download_data.sh --skip-ref  # skip hg38 (already available locally)
 #
-# 依赖：wget（或 curl），samtools（建 fasta 索引），约 22 GB 磁盘空间。
+# Requires wget (or curl) and samtools (fasta index); ~22 GB of free disk space.
+#
+# TLS certificates are verified by default.  Set INSECURE_TLS=1 only if your site
+# routes HTTPS through an intercepting proxy whose certificate does not validate.
 
 set -euo pipefail
+
+# TLS verification: on by default, disabled only with INSECURE_TLS=1.
+if [ "${INSECURE_TLS:-0}" = "1" ]; then
+    WGET_TLS_OPT="--no-check-certificate"
+    CURL_TLS_OPT="-k"
+    echo "WARNING: TLS certificate verification disabled (INSECURE_TLS=1)."
+else
+    WGET_TLS_OPT=""
+    CURL_TLS_OPT=""
+fi
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RAW="${PROJECT_ROOT}/data/raw"
@@ -26,27 +40,25 @@ for arg in "$@"; do
     esac
 done
 
-# ---------- 工具函数 ----------
+# ---------- helpers ----------
 fetch() {
     # fetch <out_path> <url>
     local out="$1" url="$2"
     if [ -s "$out" ]; then
-        echo "  [skip] $(basename "$out") 已存在"
+        echo "  [skip] $(basename "$out") already present"
         return 0
     fi
     if [ "$CHECK_ONLY" -eq 1 ]; then
-        echo "  [check] 缺失：$out  <- $url"
+        echo "  [check] missing: $out  <- $url"
         return 0
     fi
     mkdir -p "$(dirname "$out")"
     echo "  [get]  $(basename "$out")"
-    # --no-check-certificate / -k: this environment routes HTTPS through an
-    # intercepting proxy whose cert for data.4dnucleome.org reads as expired;
-    # downloaded bigWigs are integrity-checked afterwards (pyBigWig open + chrom sizes).
+    # Downloaded bigWigs are checked afterwards (pyBigWig open + chrom sizes).
     if command -v wget >/dev/null 2>&1; then
-        wget -q --show-progress -c --no-check-certificate -O "$out.tmp" "$url" && mv "$out.tmp" "$out"
+        wget -q --show-progress -c ${WGET_TLS_OPT} -O "$out.tmp" "$url" && mv "$out.tmp" "$out"
     else
-        curl -kL --fail -C - -o "$out.tmp" "$url" && mv "$out.tmp" "$out"
+        curl ${CURL_TLS_OPT} -L --fail -C - -o "$out.tmp" "$url" && mv "$out.tmp" "$out"
     fi
 }
 
@@ -57,7 +69,7 @@ FDN()  {
     local acc="$1" url=""
     local i
     for i in 1 2 3 4 5; do
-        url=$(curl -k -s -m 30 -A "Mozilla/5.0" -H "Accept: application/json" \
+        url=$(curl ${CURL_TLS_OPT} -s -m 30 -A "Mozilla/5.0" -H "Accept: application/json" \
             "https://data.4dnucleome.org/files-processed/${acc}/?format=json" 2>/dev/null \
             | python3 -c "import sys,json
 try: print(json.load(sys.stdin)['open_data_url'])
@@ -111,9 +123,9 @@ fetch "$RAW/K562/K562_IS_4DNFIXU7QLG6.bw"      "$(FDN 4DNFIXU7QLG6)"
 fetch "$RAW/K562/cohesin/ENCFF320RTQ.bigWig"   "$(ENC ENCFF320RTQ)"
 fetch "$RAW/K562/cohesin/ENCFF652NKM.bigWig"   "$(ENC ENCFF652NKM)"
 
-# ---------- 参考基因组 ----------
+# ---------- reference genome ----------
 if [ "$SKIP_REF" -eq 0 ]; then
-    echo "▶ 参考基因组 hg38"
+    echo "> reference genome hg38"
     fetch "$REF/hg38.fa.gz"            "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz"
     fetch "$REF/hg38.chrom.sizes"      "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.chrom.sizes"
     fetch "$REF/ENCFF356LFX.bed.gz"    "https://www.encodeproject.org/files/ENCFF356LFX/@@download/ENCFF356LFX.bed.gz"
@@ -127,12 +139,12 @@ if [ "$SKIP_REF" -eq 0 ]; then
             echo "  [index] samtools faidx hg38.fa"
             samtools faidx "$REF/hg38.fa"
         else
-            echo "  [warn] samtools 未安装，请手动执行 samtools faidx data/raw/reference/hg38.fa"
+            echo "  [warn] samtools not found; run samtools faidx data/raw/reference/hg38.fa manually"
         fi
     fi
     echo ""
-    echo "提示：训练前请执行  export HG38_FA=\"$REF/hg38.fa\""
+    echo "Before training, run:  export HG38_FA=\"$REF/hg38.fa\""
 fi
 
 echo ""
-echo "✓ 全部下载完成。建议下一步运行  python3 scripts/00_sanity_check.py  做完整性检查。"
+echo "Download complete. Next, run  python3 scripts/00_sanity_check.py  to verify integrity."

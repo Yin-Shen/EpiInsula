@@ -1,8 +1,5 @@
 project:
-  name: DeepIS_v8
-  root: /home/coder/DeepIS_v8
-  v6_source: /home/coder/DeepIS_v6_release
-  v6_mode: read_only
+  name: EpiInsula
 
 reference:
   env: HG38_FA
