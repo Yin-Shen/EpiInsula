@@ -2,7 +2,7 @@
 
 Cell-type-specific prediction of the Hi-C insulation score from epigenomic tracks.
 
-A compact 1-D dilated residual convolutional network (583,681 parameters) regresses the
+A compact 1-D dilated residual convolutional network (583 681 parameters) regresses the
 10-kb Hi-C insulation score from six cell-type-specific epigenomic tracks — ATAC-seq, CTCF,
 H3K4me1, H3K4me3, H3K27ac and RAD21 — over a ±700 kb window, one model per cell line.
 
@@ -96,9 +96,32 @@ tests/           unit tests (python -m pytest tests -q)
 ## 6. Citation
 
 > Jin Y†, Chen T†, Gao J, Tong M, Xu G, Zhang X, Liu W\*, Shen Y\*.
-> *EpiInsula: an interpretable convolutional framework for cell-type-specific regression of the Hi-C insulation score with label-efficient cross-cell-type transfer.*
-> (2026). († equal contribution; \* corresponding authors)
+> *EpiInsula: calibrated regression of the Hi-C insulation score from cell-type-specific epigenomic signal.*
+> *Briefings in Bioinformatics* (2026), under review.
+> († equal contribution; \* corresponding authors)
 
-## 7. License
+## 7. Reproducing the reported numbers
+
+The out-of-fold predictions are written once per cell line, fold and seed, and every
+reported metric is computed from those files, so a number in the paper can be traced back
+to the run that produced it:
+
+```bash
+python scripts/analyze_oof.py         # pooled out-of-fold metrics, per cell line and seed
+python scripts/verify_dataset.py      # dataset integrity: shapes, indices, scaler provenance
+python scripts/verify_inputs.py       # input channels against the accession manifest
+```
+
+Correlation coefficients are computed at full precision and rounded once, to three decimal
+places, at the point of reporting. Percentages formed from two reported values are computed
+from those reported values, so the arithmetic in the paper can be reproduced by hand.
+
+## 8. Release and archiving
+
+Tagged releases correspond to manuscript versions. For citation of a fixed state of this
+code, use the archived snapshot rather than the branch head: releases are deposited and the
+resulting DOI is listed on the release page.
+
+## 9. License
 
 MIT — see [LICENSE](LICENSE).
