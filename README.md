@@ -95,10 +95,16 @@ tests/           unit tests (python -m pytest tests -q)
 
 ## 6. Citation
 
-> Jin Y†, Chen T†, Gao J, Tong M, Xu G, Zhang X, Liu W\*, Shen Y\*.
-> *EpiInsula: calibrated regression of the Hi-C insulation score from cell-type-specific epigenomic signal.*
-> *Briefings in Bioinformatics* (2026), under review.
-> († equal contribution; \* corresponding authors)
+A manuscript describing EpiInsula is under review. Citation details will be
+added here once the paper is published.
+
+Until then, please cite this repository:
+
+> Jin Y, Chen T, Gao J, Tong M, Xu G, Zhang X, Liu W, Shen Y.
+> EpiInsula: calibrated regression of the Hi-C insulation score from
+> cell-type-specific epigenomic signal. GitHub repository,
+> https://github.com/Yin-Shen/EpiInsula
+
 
 ## 7. Reproducing the reported numbers
 
