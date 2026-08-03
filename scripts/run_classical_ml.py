@@ -1,49 +1,36 @@
 #!/usr/bin/env python3
-"""3-seed classical-ML baselines for the clean 5-fold outer-CV comparison.
+"""Multi-seed classical-ML baselines for the five-fold outer-CV comparison.
 
 WHY THIS EXISTS
 ---------------
-The frozen ``clean_outer_baselines`` computed the classical-ML arms
-(B0 constant, B1 Ridge-CTCF, B2 Ridge-all, B3 XGBoost) at a SINGLE XGBoost
-seed (42). The manuscript reports every comparison method as a 3-seed
-{42,13,99} mean +/- std, so the stochastic XGBoost arm must be reported the
-same way. B0/B1/B2 are deterministic (constant predictor / closed-form Ridge),
-so their 3 seeds are byte-identical (std = 0) and are reported for a uniform
-table; only B3 XGBoost (``subsample=0.8, colsample_bytree=0.8``) genuinely
-varies with the seed.
+B0 is a constant predictor, B1 and B2 are Ridge models, and B3 is XGBoost.
+Ridge is deterministic; XGBoost is evaluated for every requested seed.
 
 WHAT IT DOES
 ------------
-* Rebuilds the EXACT feature matrices used by the frozen builder by reusing
-  ``baselines_at_window`` primitives verbatim (``build_datasets`` on the same
-  ``train_robust`` / ``h5_float32`` / ``win1m`` config, the same
+* Rebuilds feature matrices by reusing the public baseline primitives
+  (``build_datasets`` on the same ``train_robust`` / ``h5_float32`` / ``win1m`` config, the same
   ``_featurize_pretransformed`` 36-dim features, the same per-matrix
   standardisation). Each (fold, cell) is loaded ONCE and XGBoost is trained
   once per seed on the shared DMatrix -- so the features are identical across
   seeds by construction.
-* Uses the IDENTICAL XGBoost hyperparameters as the frozen builder, changing
-  only the ``seed`` field.
+* Keeps all XGBoost hyperparameters fixed while changing only ``seed``.
 * Pools the 5 folds' held-out test predictions per (cell, seed) into the same
   out-of-fold (OOF) estimand as the deep model, then reports per-seed pooled
-  Pearson and the 3-seed mean +/- std.
-* AUDIT GATE: recomputed seed-42 B1/B2 Ridge must reproduce the frozen
-  ``clean_outer_baselines`` values exactly (deterministic); recomputed seed-42
-  B3 XGBoost must match within a small tolerance (multi-threaded ``hist`` has
-  sub-1e-3 run-to-run noise). Mismatches beyond tolerance abort with an error
-  so a feature-pipeline drift can never pass silently.
+  Pearson and the requested-seed mean +/- std.
+* Optional audit gate: when ``--audit-dir`` points to an independently retained
+  seed-42 result tree, Ridge values must match exactly and XGBoost within a small
+  tolerance. Without that external tree the audit is recorded as ``not_run``.
 
-It writes ONLY new artifacts under
-``results/classical_ml_3seed/`` and never touches the frozen
-``clean_outer_baselines`` tree.
+It writes artifacts only under ``results/classical_ml/``.
 
 Usage
 -----
-    PYTHONPATH="$EPIINSULA_ROOT" python3 \
-        pipeline/run_classical_ml_3seed.py            # plan only
-    PYTHONPATH="$EPIINSULA_ROOT" python3 \
-        pipeline/run_classical_ml_3seed.py --execute --workers 2
-    PYTHONPATH="$EPIINSULA_ROOT" python3 \
-        pipeline/run_classical_ml_3seed.py --aggregate  # after runs
+    python3 scripts/run_classical_ml.py                         # plan only
+    python3 scripts/run_classical_ml.py --execute --workers 2
+    python3 scripts/run_classical_ml.py --aggregate             # after runs
+    python3 scripts/run_classical_ml.py --aggregate \
+        --audit-dir /path/to/reference_baselines                 # optional
 """
 from __future__ import annotations
 
@@ -75,14 +62,15 @@ from baseline_features import (  # noqa: E402
     build_datasets,
 )
 from make_cv_manifest import CELLS, FOLDS, SEEDS  # noqa: E402
+from result_contract import _expected_test_rows  # noqa: E402
+from run_crossval import FREEZE, verify_freeze  # noqa: E402
 from sklearn.linear_model import Ridge  # noqa: E402
 
-OUT_DIR = ROOT / "results/classical_ml_3seed"
-FROZEN_DIR = ROOT / "results/clean_outer_baselines"
+OUT_DIR = ROOT / "results/classical_ml"
 _print_lock = threading.Lock()
 
 # XGBoost hyperparameters copied VERBATIM from
-# pipeline/baseline_features.py:run_cell (only ``seed`` varies).
+# scripts/baseline_features.py:run_cell (only ``seed`` varies).
 XGB_PARAMS_BASE = {
     "max_depth": 6,
     "eta": 0.1,
@@ -97,13 +85,70 @@ XGB_NUM_ROUNDS = 500
 XGB_EARLY_STOP = 30
 RIDGE_ALPHAS = (0.1, 1.0, 10.0, 100.0)
 
-# Audit tolerances against the frozen seed-42 clean_outer_baselines.
+# Audit tolerances for an optional independently retained seed-42 result tree.
 RIDGE_TOL = 1e-6      # closed-form Ridge must reproduce exactly
 XGB_TOL = 5e-3        # multi-threaded hist has small run-to-run noise
 
 
-def fc_path(fold: int, cell: str) -> Path:
-    return OUT_DIR / f"fold{fold}_{cell}.npz"
+def normalize_seeds(seeds) -> tuple[int, ...]:
+    normalized = tuple(sorted({int(seed) for seed in seeds}))
+    if not normalized:
+        raise ValueError("at least one seed is required")
+    return normalized
+
+
+def seed_tag(seeds) -> str:
+    return "-".join(str(seed) for seed in normalize_seeds(seeds))
+
+
+def fc_path(fold: int, cell: str, seeds) -> Path:
+    return OUT_DIR / f"fold{fold}_{cell}_seeds{seed_tag(seeds)}.npz"
+
+
+def _fold_cell_status(fold: int, cell: str, seeds) -> tuple[bool, str]:
+    """Validate a resumable fold/cell archive against its exact data rows."""
+    seeds = normalize_seeds(seeds)
+    path = fc_path(fold, cell, seeds)
+    try:
+        if not path.is_file():
+            raise ValueError("missing archive")
+        expected = _expected_test_rows(ROOT, cell, tuple(FOLDS[fold]["test"]))
+        required = {
+            "fold", "cell", "seeds", "chrom", "pos", "cell_index", "y_raw",
+            "train_target_mean", "freeze_manifest_sha256", "B1_ridge_ctcf",
+            "B2_ridge_all", "B1_alpha", "B2_alpha",
+            *(f"B3_xgboost_seed{seed}" for seed in seeds),
+        }
+        with np.load(path, allow_pickle=False) as archive:
+            if set(archive.files) != required:
+                raise ValueError("archive member set mismatch")
+            payload = {key: np.asarray(archive[key]) for key in archive.files}
+        if int(payload["fold"]) != fold or str(payload["cell"]) != cell:
+            raise ValueError("fold/cell metadata mismatch")
+        if tuple(int(x) for x in payload["seeds"].tolist()) != seeds:
+            raise ValueError("seed-set mismatch")
+        digest = str(payload["freeze_manifest_sha256"])
+        expected_digest = os.environ.get("EPIINSULA_FREEZE_SHA256")
+        if len(digest) != 64 or (expected_digest is not None and digest != expected_digest):
+            raise ValueError("freeze-manifest binding mismatch")
+        identities = {
+            "chrom": expected["chrom"], "pos": expected["pos"],
+            "y_raw": expected["y_raw"],
+        }
+        for key, value in identities.items():
+            if not np.array_equal(payload[key], value):
+                raise ValueError(f"{key} identity mismatch")
+        n_test = len(expected["y_raw"])
+        if payload["cell_index"].shape != (n_test,) or not np.all(payload["cell_index"] == 0):
+            raise ValueError("cell-index identity mismatch")
+        for key in ("B1_ridge_ctcf", "B2_ridge_all", *(f"B3_xgboost_seed{s}" for s in seeds)):
+            if payload[key].shape != (n_test,) or not np.isfinite(payload[key]).all():
+                raise ValueError(f"invalid prediction array: {key}")
+        if not np.isfinite(float(payload["train_target_mean"])):
+            raise ValueError("invalid training-target mean")
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        return False, str(exc)
+    return True, "validated"
 
 
 def _build_features(cell: str, val_chroms, test_chroms):
@@ -124,6 +169,8 @@ def _build_features(cell: str, val_chroms, test_chroms):
     Xte = _featurize_pretransformed(bundle.test.x)
     ytr, yva, yte = bundle.train.y_raw, bundle.val.y_raw, bundle.test.y_raw
     chrom_te = bundle.test.chrom
+    pos_te = bundle.test.pos
+    cell_te = bundle.test.cell
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-8
     Xtr, Xva, Xte = (Xtr - mu) / sd, (Xva - mu) / sd, (Xte - mu) / sd
     names = _feature_names()
@@ -131,7 +178,7 @@ def _build_features(cell: str, val_chroms, test_chroms):
         raise RuntimeError(
             f"feature-name mismatch: matrix has {Xtr.shape[1]}, names have {len(names)}"
         )
-    return Xtr, Xva, Xte, ytr, yva, yte, chrom_te
+    return Xtr, Xva, Xte, ytr, yva, yte, chrom_te, pos_te, cell_te
 
 
 def _fit_ridge(Xtr, Xva, Xte, ytr, yva, cols):
@@ -162,20 +209,32 @@ def _fit_xgb(Xtr, Xva, Xte, ytr, yva, seed):
 
 
 def compute_fold_cell(fold: int, cell: str, seeds, overwrite: bool):
-    out = fc_path(fold, cell)
+    seeds = normalize_seeds(seeds)
+    out = fc_path(fold, cell, seeds)
+    valid, reason = _fold_cell_status(fold, cell, seeds)
+    if valid and not overwrite:
+        with _print_lock:
+            print(f"[skip] fold{fold} {cell} ({reason})", flush=True)
+        return (fold, cell, "skip")
     if out.exists() and not overwrite:
         with _print_lock:
-            print(f"[skip] fold{fold} {cell} (npz present)", flush=True)
-        return (fold, cell, "skip")
+            print(f"[recompute-invalid] fold{fold} {cell}: {reason}", flush=True)
     t0 = time.time()
     split = FOLDS[fold]
-    Xtr, Xva, Xte, ytr, yva, yte, chrom_te = _build_features(
+    Xtr, Xva, Xte, ytr, yva, yte, chrom_te, pos_te, cell_te = _build_features(
         cell, split["val"], split["test"]
     )
     payload = {
-        "fold": fold, "cell": cell, "seeds": list(seeds),
-        "chrom_te": chrom_te.astype(np.int16), "y_te": yte.astype(np.float32),
+        "fold": np.int16(fold), "cell": np.asarray(cell),
+        "seeds": np.asarray(seeds, dtype=np.int64),
+        "chrom": chrom_te.astype(np.int16),
+        "pos": pos_te.astype(np.int64),
+        "cell_index": cell_te.astype(np.int16),
+        "y_raw": yte.astype(np.float32),
         "train_target_mean": np.float32(ytr.mean()),
+        "freeze_manifest_sha256": np.asarray(
+            os.environ.get("EPIINSULA_FREEZE_SHA256", "")
+        ),
     }
     # Deterministic arms (seed-independent) -- computed once.
     b1_pred, b1_alpha = _fit_ridge(Xtr, Xva, Xte, ytr, yva, CTCF_COLUMNS)
@@ -203,21 +262,29 @@ def _pooled_pearson(preds_by_fold, y_by_fold):
     return float(_pearson(pred, y))
 
 
-def aggregate(seeds):
+def aggregate(seeds, audit_dir: Path | None = None):
     """Pool the 5 folds into an OOF Pearson per (cell, method, seed) and reduce
-    XGBoost to a 3-seed mean +/- std. Also audits seed-42 vs the frozen tree."""
-    summary = {"design": "clean 5-fold outer CV, pooled OOF Pearson",
-               "seeds": list(seeds), "cells": {}, "audit": {}}
+    XGBoost to a requested-seed mean +/- std. Optionally audits seed 42 against
+    an independently retained result tree."""
+    seeds = normalize_seeds(seeds)
+    summary = {"design": "five-fold outer CV, pooled OOF Pearson",
+               "seeds": list(seeds),
+               "freeze_manifest_sha256": os.environ.get("EPIINSULA_FREEZE_SHA256"),
+               "cells": {},
+               "audit": {"status": "not_run", "reason": "--audit-dir not supplied"}}
     for cell in CELLS:
         y_folds, b1_folds, b2_folds = [], [], []
         b3_folds = {s: [] for s in seeds}
         for fold in sorted(FOLDS):
-            d = np.load(fc_path(fold, cell))
-            y_folds.append(d["y_te"])
-            b1_folds.append(d["B1_ridge_ctcf"])
-            b2_folds.append(d["B2_ridge_all"])
-            for s in seeds:
-                b3_folds[s].append(d[f"B3_xgboost_seed{s}"])
+            valid, reason = _fold_cell_status(fold, cell, seeds)
+            if not valid:
+                raise RuntimeError(f"cannot aggregate fold{fold}/{cell}: {reason}")
+            with np.load(fc_path(fold, cell, seeds), allow_pickle=False) as d:
+                y_folds.append(np.asarray(d["y_raw"]))
+                b1_folds.append(np.asarray(d["B1_ridge_ctcf"]))
+                b2_folds.append(np.asarray(d["B2_ridge_all"]))
+                for s in seeds:
+                    b3_folds[s].append(np.asarray(d[f"B3_xgboost_seed{s}"]))
         b1 = _pooled_pearson(b1_folds, y_folds)
         b2 = _pooled_pearson(b2_folds, y_folds)
         b3_per_seed = {s: _pooled_pearson(b3_folds[s], y_folds) for s in seeds}
@@ -233,10 +300,17 @@ def aggregate(seeds):
                            "per_seed": {str(s): b3_per_seed[s] for s in seeds},
                            "n_seeds": len(seeds), "deterministic": False},
         }
-    # Audit against frozen seed-42 (only if seed 42 was computed here).
-    if 42 in seeds:
+    audit_failures = []
+    if audit_dir is not None:
+        if 42 not in seeds:
+            raise ValueError("--audit-dir requires seed 42 in --seeds")
+        audit_cells = {}
         for cell in CELLS:
-            frozen = _frozen_oof_pearson(cell)
+            frozen = _frozen_oof_pearson(cell, audit_dir)
+            if not frozen:
+                raise FileNotFoundError(
+                    f"incomplete frozen reference for {cell}: {audit_dir}"
+                )
             got = summary["cells"][cell]
             checks = {}
             for nm, key in (("B1_ridge_ctcf", "B1_ridge_ctcf"),
@@ -249,23 +323,36 @@ def aggregate(seeds):
             gv = got["B3_xgboost"]["per_seed"]["42"]
             ok = fv is not None and abs(fv - gv) <= XGB_TOL
             checks["B3_xgboost_seed42"] = {"frozen": fv, "recomputed": gv,
-                                           "abs_diff": (abs(fv - gv) if fv else None),
+                                           "abs_diff": (abs(fv - gv) if fv is not None else None),
                                            "tol": XGB_TOL, "ok": bool(ok)}
-            summary["audit"][cell] = checks
+            audit_cells[cell] = checks
+            audit_failures.extend(
+                f"{cell}/{name}" for name, check in checks.items() if not check["ok"]
+            )
+        summary["audit"] = {
+            "status": "failed" if audit_failures else "passed",
+            "reference_dir": f"<external>/{audit_dir.name}",
+            "cells": audit_cells,
+            "failures": audit_failures,
+        }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / "classical_ml_3seed_summary.json"
+    out = OUT_DIR / f"classical_ml_summary_seeds{seed_tag(seeds)}.json"
     out.write_text(json.dumps(summary, indent=2))
     print(f"\n[saved] {out}")
     _print_summary(summary)
+    if audit_failures:
+        raise RuntimeError(
+            "reference audit mismatch: " + ", ".join(audit_failures)
+        )
     return summary
 
 
-def _frozen_oof_pearson(cell: str) -> dict:
+def _frozen_oof_pearson(cell: str, audit_dir: Path) -> dict:
     """Pooled OOF Pearson per baseline from the frozen 5-fold tree (seed 42)."""
     y_folds = {"y": []}
     preds = {"B1_ridge_ctcf": [], "B2_ridge_all": [], "B3_xgboost": []}
     for fold in sorted(FOLDS):
-        npz = FROZEN_DIR / f"fold{fold}" / f"{cell}_test_preds.npz"
+        npz = audit_dir / f"fold{fold}" / f"{cell}_test_preds.npz"
         if not npz.exists():
             return {}
         with np.load(npz) as d:
@@ -290,7 +377,7 @@ def _frozen_oof_pearson(cell: str) -> dict:
 
 
 def _print_summary(summary):
-    print("\n==== classical-ML 3-seed pooled OOF Pearson ====")
+    print("\n==== classical-ML pooled OOF Pearson ====")
     hdr = f"{'method':<16}" + "".join(f"{c:>12}" for c in CELLS)
     print(hdr)
     for nm in ("B1_ridge_ctcf", "B2_ridge_all", "B3_xgboost"):
@@ -300,10 +387,11 @@ def _print_summary(summary):
             m, s = e["pearson_mean"], e["pearson_std"]
             row += f"{m:>8.4f}±{s:<3.3f}" if s else f"{m:>10.4f}  "
         print(row)
-    if summary.get("audit"):
-        print("\n---- audit vs frozen seed42 (clean_outer_baselines) ----")
+    audit = summary.get("audit", {})
+    print(f"\n---- optional reference audit: {audit.get('status', 'not_run')} ----")
+    if audit.get("status") in {"passed", "failed"}:
         for c in CELLS:
-            for nm, chk in summary["audit"][c].items():
+            for nm, chk in audit["cells"][c].items():
                 flag = "OK" if chk["ok"] else "*** MISMATCH ***"
                 print(f"  {c:8s} {nm:20s} frozen={chk['frozen']} "
                       f"recomputed={chk['recomputed']} {flag}")
@@ -318,41 +406,68 @@ def main() -> int:
     ap.add_argument("--execute", action="store_true",
                     help="compute per-(fold,cell) predictions (default: plan)")
     ap.add_argument("--aggregate", action="store_true",
-                    help="pool folds into the 3-seed OOF summary + audit")
+                    help="pool folds into the requested-seed OOF summary + audit")
+    ap.add_argument("--audit-dir", type=Path,
+                    help="optional independently retained seed-42 baseline directory")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--freeze-manifest", type=Path, default=FREEZE)
     args = ap.parse_args()
+    seeds = normalize_seeds(args.seeds)
+    if args.workers <= 0:
+        raise SystemExit("--workers must be positive")
+
+    freeze_path = (
+        args.freeze_manifest
+        if args.freeze_manifest.is_absolute()
+        else ROOT / args.freeze_manifest
+    )
+    if args.execute or args.aggregate:
+        freeze_digest = verify_freeze(freeze_path)
+        os.environ["EPIINSULA_FREEZE_SHA256"] = freeze_digest
+        os.environ["EPIINSULA_REQUIRE_FROZEN_SCALERS"] = "1"
 
     jobs = [(f, c) for f in sorted(FOLDS) for c in CELLS]
     print("=" * 74)
-    print("CLASSICAL-ML 3-SEED CLEAN-OOF BASELINES")
+    print("CLASSICAL-ML OUTER-CV BASELINES")
     print("=" * 74)
-    print(f"seeds   : {args.seeds}")
+    print(f"seeds   : {list(seeds)}")
     print(f"folds   : {sorted(FOLDS)}   cells: {list(CELLS)}")
     print(f"jobs    : {len(jobs)} (fold,cell) feature builds x "
-          f"{len(args.seeds)} XGBoost seeds each")
-    todo = [j for j in jobs if not (fc_path(*j).exists() and not args.overwrite)]
+          f"{len(seeds)} XGBoost seeds each")
+    todo = []
+    for fold, cell in jobs:
+        valid, _ = _fold_cell_status(fold, cell, seeds)
+        if args.overwrite or not valid:
+            todo.append((fold, cell))
     print(f"to run  : {len(todo)}   already present: {len(jobs) - len(todo)}")
     print("=" * 74, flush=True)
 
     if args.aggregate:
-        aggregate(args.seeds)
+        aggregate(seeds, args.audit_dir)
+        verify_freeze(freeze_path)
         return 0
     if not args.execute:
         print("PLAN ONLY. Re-run with --execute (then --aggregate).")
         return 0
 
     results = []
+    verify_freeze(freeze_path, verify_input_hashes=False)
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = {ex.submit(compute_fold_cell, f, c, args.seeds, args.overwrite): (f, c)
+        futs = {ex.submit(compute_fold_cell, f, c, seeds, args.overwrite): (f, c)
                 for f, c in jobs}
         for fut in as_completed(futs):
             results.append(fut.result())
+            verify_freeze(freeze_path, verify_input_hashes=False)
     ndone = sum(1 for r in results if r[2] in ("done", "skip"))
     print(f"\n[compute complete] {ndone}/{len(jobs)} "
           f"{datetime.now(timezone.utc).isoformat()}")
-    if all(fc_path(f, c).exists() for f, c in jobs):
-        print("all (fold,cell) present -> aggregating")
-        aggregate(args.seeds)
+    statuses = [_fold_cell_status(f, c, seeds)[0] for f, c in jobs]
+    if all(statuses):
+        print("all (fold,cell) outputs validated -> aggregating")
+        aggregate(seeds, args.audit_dir)
+    else:
+        raise RuntimeError("one or more fold/cell outputs failed validation")
+    verify_freeze(freeze_path)
     return 0
 
 

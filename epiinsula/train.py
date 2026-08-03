@@ -18,7 +18,6 @@ import json
 import math
 import platform
 import random
-import shlex
 import sys
 import time
 from dataclasses import asdict, dataclass
@@ -28,8 +27,15 @@ import numpy as np
 import torch
 from torch import Tensor
 
+from epiinsula.checkpoint import load_checkpoint
 from epiinsula.data import EPI_NAMES, DataConfig, DatasetBundle, build_datasets
 from epiinsula.model import DilatedISRegressor, ModelConfig
+from epiinsula.provenance import (
+    git_provenance,
+    portable_command,
+    portable_cwd,
+    portable_path,
+)
 
 ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[1]))
 
@@ -47,13 +53,14 @@ def _run_provenance() -> dict:
         ROOT / "epiinsula/train.py",
         ROOT / "epiinsula/data.py",
         ROOT / "epiinsula/model.py",
+        ROOT / "epiinsula/provenance.py",
     ]
     return {
         "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "command": shlex.join([sys.executable, *sys.argv]),
-        "cwd": str(Path.cwd().resolve()),
+        "command": portable_command([sys.executable, *sys.argv], ROOT),
+        "cwd": portable_cwd(ROOT),
         "python": platform.python_version(),
-        "torch": torch.__version__,
+        "torch": str(torch.__version__),
         "numpy": np.__version__,
         "cuda_available": bool(torch.cuda.is_available()),
         "cuda_device": (
@@ -62,8 +69,8 @@ def _run_provenance() -> dict:
         "source_sha256": {
             str(path.relative_to(ROOT)): _sha256(path) for path in source_files
         },
-        "git_commit": None,
-        "git_note": "workspace is not a git repository at run time",
+        "freeze_manifest_sha256": os.environ.get("EPIINSULA_FREEZE_SHA256"),
+        **git_provenance(ROOT),
     }
 
 
@@ -187,10 +194,14 @@ def train(
         # Warm-start from a source-cell checkpoint (cross-cell few-shot fine-tuning).
         # Architecture must match exactly (same tracks/width/depth); load_state_dict
         # strict=True guarantees this and fails loudly on any mismatch.
-        ckpt = torch.load(train_config.init_from, map_location=device, weights_only=False)
+        ckpt = load_checkpoint(train_config.init_from, map_location=device)
         src_state = ckpt["model_state"] if "model_state" in ckpt else ckpt
         model.load_state_dict(src_state)
-        print(f"[init-from] warm-started weights from {train_config.init_from}", flush=True)
+        print(
+            f"[init-from] warm-started weights from "
+            f"{portable_path(train_config.init_from, ROOT)}",
+            flush=True,
+        )
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=train_config.lr, weight_decay=train_config.weight_decay
     )
@@ -279,12 +290,15 @@ def train(
 
     out_dir = ROOT / train_config.out_dir / f"{train_config.tag}_seed{train_config.seed}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    recorded_train_config = asdict(train_config)
+    if train_config.init_from is not None:
+        recorded_train_config["init_from"] = portable_path(train_config.init_from, ROOT)
     torch.save(
         {
             "model_state": best_state,
             "model_config": asdict(model_config),
             "data_config": asdict(data_config),
-            "train_config": asdict(train_config),
+            "train_config": recorded_train_config,
             "y_standardizer": {
                 "mean": bundle.standardizer.mean,
                 "std": bundle.standardizer.std,
@@ -327,18 +341,12 @@ def train(
             "coarse_half_kb": train_config.coarse_half_kb,
             "epi_channels": list(data_config.epi_channels),
             "epi_channel_names": [EPI_NAMES[i] for i in data_config.epi_channels],
-            # MUST be recorded: without this, downstream evaluation code that
-            # rebuilds a DataConfig from this file (e.g. boundary.py) has no way
-            # to tell a custom split was used, and silently falls back to the
-            # split_id baked into the H5 at build time -- which for win1m is the
-            # OLD chr11/16/22 split. For a run trained with --val-chroms/--test
-            # -chroms overriding that default, evaluating against the fallback
-            # default split means part of the "test" set is actually in this
-            # run's TRAIN set (leakage), not a genuinely held-out chromosome.
+            # Record custom splits so downstream evaluation reconstructs the
+            # exact held-out chromosomes rather than using HDF5 split_id values.
             "val_chroms": list(data_config.val_chroms) if data_config.val_chroms is not None else None,
             "test_chroms": list(data_config.test_chroms) if data_config.test_chroms is not None else None,
         },
-        "train_config": asdict(train_config),
+        "train_config": recorded_train_config,
         "y_standardizer": {"mean": bundle.standardizer.mean, "std": bundle.standardizer.std},
         "input_standardizer": (
             bundle.input_standardizer.as_dict()
@@ -376,7 +384,10 @@ def main() -> int:
     parser.add_argument("--residual", choices=["on", "off"], default="on",
                         help="off removes the residual add in every block (backbone-ablation)")
     parser.add_argument("--tag", default="percell")
-    parser.add_argument("--variant", default="unified", help="H5 variant: unified (+/-250kb) or win500 (+/-500kb)")
+    parser.add_argument(
+        "--variant", default="unified",
+        help="H5 variant, e.g. unified (+/-250 kb) or win1m (+/-1 Mb)",
+    )
     parser.add_argument("--coarse-half-kb", type=int, default=250)
     parser.add_argument(
         "--input-scaling",

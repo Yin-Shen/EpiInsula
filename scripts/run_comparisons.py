@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Clean comparison-architecture training queue (PREPARED, not auto-run).
+"""Clean comparison-architecture training queue (dry-run by default).
 
-Trains the published-method same-input reimplementations
-(CT-TADB, preciseTAD, pTADS) over the IDENTICAL clean
-cross-validation fold definitions, cells, input scaling, window, loss and
-optimizer used for the reference CNN's clean out-of-fold evidence, so every
-comparison arm is directly stackable against the reference CNN on the same
-loci under the same protocol.
+Trains a task-adapted CT-TADB-inspired control plus MLP and shallow-CNN
+baselines over the same clean cross-validation folds, cells, input scaling,
+window, loss and optimizer used for the reference CNN. preciseTAD- and
+pTADS-inspired tree controls are handled by scripts/run_tree_methods.py.
 
 WHY THIS SCRIPT EXISTS
 ----------------------
@@ -21,7 +19,7 @@ compare a published architecture fairly we must reuse:
 * the SAME loss (Huber + 0.3*(1 - batch Pearson)), optimizer, batch size,
   epochs and early-stopping patience,
 
-and only swap the model backbone. ``pipeline/train_backbone.py``
+and only swap the model backbone. ``scripts/train_backbone.py``
 does exactly that: it reuses ``train.py``'s loop / loss / evaluation verbatim
 and only replaces the instantiated model, selected by ``--backbone``.
 
@@ -38,9 +36,10 @@ WHAT IT DOES / DOES NOT DO
 --------------------------
 * Prints (``--dry-run``, the default) or runs (``--execute``) one
   ``train_backbone.py`` invocation per (backbone, fold, cell) at ``--seed``.
-* Resumable: any tuple whose ``summary.json`` already exists is skipped.
-* Does NOT touch, read, or overwrite any ``OOF_*`` reference-CNN run,
-  any ``clean_outer_baselines`` artifact, or any frozen release manifest. It
+* Resumable: a tuple is skipped only after its checkpoint, configuration,
+  frozen-data binding and full held-out prediction identity all validate.
+* Does NOT touch or overwrite any ``OOF_*`` reference-CNN run or frozen input
+  manifest. It
   writes only to new ``results/{TAG_PREFIX}_{bb}_F{fold}_{cell}_seed{seed}``
   directories and per-run logs under ``logs/clean_comparison/``.
 * Does NOT start a GPU job on import. Running the training requires the
@@ -49,20 +48,17 @@ WHAT IT DOES / DOES NOT DO
 
 BACKBONE REGISTRY
 -----------------
-All five arms below are registered in ``epiinsula.tad_methods``
-and exposed through ``backbones.BACKBONES``; the queue validates every requested
+All requested arms are exposed through ``backbones.BACKBONES``; the queue validates every requested
 backbone against that live registry and reports any unknown arm as
 SKIPPED-UNIMPLEMENTED rather than silently dropping it.
 
 Usage
 -----
     # dry run: print the plan + estimate, start nothing (default)
-    PYTHONPATH="$EPIINSULA_ROOT" \
-        python3 figures/run_clean_comparison_queue.py
+    python3 scripts/run_comparisons.py
 
     # actually train (single GPU, serial), skipping finished tuples
-    PYTHONPATH="$EPIINSULA_ROOT" \
-        python3 figures/run_clean_comparison_queue.py --execute
+    python3 scripts/run_comparisons.py --seed 42 --execute
 """
 from __future__ import annotations
 
@@ -83,39 +79,35 @@ sys.path.insert(0, str(ROOT))
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_cv_manifest import CELLS, FOLDS  # noqa: E402
+from result_contract import validate_learned_run  # noqa: E402
+from run_crossval import FREEZE, verify_freeze  # noqa: E402
 # Live backbone registry -- to validate which requested arms are implemented.
 from epiinsula.backbones import BACKBONES  # noqa: E402
 
-# Comparison arms trained here, all sharing the identical stem/head skeleton and
-# the identical (B, 6, 1400) input as EpiInsula: the same-input reimplementation
-# of the published CT-TADB (ct_tadb), a multilayer perceptron (mlp) and a
-# shallow non-dilated, non-residual CNN (simplecnn). The remaining published
+# Comparison arms trained here share the identical (B, 6, 1400) input and
+# training/evaluation contract: a task-adapted CT-TADB-inspired control
+# (ct_tadb), a multilayer perceptron (mlp) and a shallow non-dilated,
+# non-residual CNN (simplecnn). The remaining method-inspired
 # methods, preciseTAD and pTADS, are tree and linear models and are produced by
 # scripts/run_tree_methods.py; Ridge and XGBoost by scripts/run_classical_ml.py.
-# Together these are the seven controls the manuscript reports.
+# These are the learned same-input comparison arms.
 REQUESTED_BACKBONES = ("ct_tadb", "mlp", "simplecnn")
 
 # Per-arm training dropout. All retained arms use 0.3 (matches the reference CNN
-# and the same-input reimplementation defaults). Any arm absent here falls back
+# and the task-adapted control defaults). Any arm absent here falls back
 # to 0.3.
 DROPOUT_BY_BACKBONE = {
     "ct_tadb": 0.3,
-    "epitadformer": 0.3,
     "mlp": 0.3,
     "simplecnn": 0.3,
-    "rnn": 0.3,
 }
 
-# Grounded per-arm single-run wall-time estimate (minutes), from prior seed42
-# runs on this machine (ct_tadb ~6.7; epitadformer transformer-class ~9). The
-# three generic DL baselines are estimated from their old-split DB_* runs
-# (mlp fast, simplecnn shallow-conv, rnn recurrent = slowest). Estimate only.
+# Approximate per-arm single-run wall times (minutes) from representative local
+# runs. They are planning aids only and vary by hardware and software stack.
 EST_MIN_BY_BACKBONE = {
     "ct_tadb": 7.0,
-    "epitadformer": 9.0,
     "mlp": 4.0,
     "simplecnn": 5.0,
-    "rnn": 12.0,
 }
 
 TAG_PREFIX = "CMP"  # internal run-dir tag prefix only; never a manuscript label.
@@ -150,7 +142,7 @@ def build_command(backbone: str, fold: int, cell: str, seed: int) -> list[str]:
     test_chroms = [str(c) for c in split["test"]]
     dropout = DROPOUT_BY_BACKBONE.get(backbone, 0.3)
     cmd = [
-        sys.executable, "pipeline/train_backbone.py",
+        sys.executable, "scripts/train_backbone.py",
         "--backbone", backbone,
         "--cells", cell,
         "--seed", str(seed),
@@ -187,6 +179,16 @@ def enumerate_jobs(backbones: list[str], seed: int):
                 yield bb, fold, cell, seed
 
 
+def completed_status(
+    backbone: str, fold: int, cell: str, seed: int, freeze_digest: str | None
+) -> tuple[bool, str]:
+    return validate_learned_run(
+        run_dir(backbone, fold, cell, seed), root=ROOT, backbone=backbone,
+        fold=fold, cell=cell, seed=seed, split=FOLDS[fold], protocol=PROTOCOL,
+        freeze_digest=freeze_digest,
+    )
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seed", type=int, default=42,
@@ -194,7 +196,19 @@ def main() -> int:
                         "matching the reference CNN seed42 clean OOF arm)")
     p.add_argument("--execute", action="store_true",
                    help="actually launch training serially (default: dry-run plan only)")
+    p.add_argument("--freeze-manifest", type=Path, default=FREEZE)
     args = p.parse_args()
+
+    freeze_path = (
+        args.freeze_manifest
+        if args.freeze_manifest.is_absolute()
+        else ROOT / args.freeze_manifest
+    )
+    freeze_digest = None
+    if args.execute:
+        freeze_digest = verify_freeze(freeze_path)
+        os.environ["EPIINSULA_FREEZE_SHA256"] = freeze_digest
+        os.environ["EPIINSULA_REQUIRE_FROZEN_SCALERS"] = "1"
 
     implemented, missing = resolve_backbones()
 
@@ -220,18 +234,27 @@ def main() -> int:
     n_missing_runs = len(missing) * len(FOLDS) * len(CELLS)
 
     est_min = 0.0
-    todo, done = [], []
+    todo, done, invalid = [], [], []
     for bb, fold, cell, seed in jobs:
-        if (run_dir(bb, fold, cell, seed) / "summary.json").exists():
+        out_dir = run_dir(bb, fold, cell, seed)
+        if not out_dir.exists():
+            todo.append((bb, fold, cell, seed))
+            est_min += EST_MIN_BY_BACKBONE.get(bb, 9.0)
+            continue
+        ok, reason = completed_status(bb, fold, cell, seed, freeze_digest)
+        if ok:
             done.append((bb, fold, cell, seed))
         else:
             todo.append((bb, fold, cell, seed))
+            invalid.append((bb, fold, cell, seed, reason))
             est_min += EST_MIN_BY_BACKBONE.get(bb, 9.0)
 
     print(f"planned runs (implemented arms): {len(jobs)} "
           f"= {len(implemented)} arch x {len(FOLDS)} folds x {len(CELLS)} cells x 1 seed")
     print(f"  already complete (resumable skip): {len(done)}")
     print(f"  to run now                       : {len(todo)}")
+    for bb, fold, cell, seed, reason in invalid:
+        print(f"  INVALID-RECOMPUTE: {bb}/F{fold}/{cell}/seed{seed}: {reason}")
     print(f"  estimated wall time (serial, 1 GPU): {est_min/60:.1f} GPU-hours "
           f"(~{est_min:.0f} min)")
     if missing:
@@ -252,21 +275,32 @@ def main() -> int:
     log_dir.mkdir(parents=True, exist_ok=True)
     progress = log_dir / "PROGRESS.tsv"
     for i, (bb, fold, cell, seed) in enumerate(todo, 1):
+        verify_freeze(freeze_path, verify_input_hashes=False)
         cmd = build_command(bb, fold, cell, seed)
         tag = run_tag(bb, fold, cell)
         log_file = log_dir / f"{tag}_seed{seed}.log"
         stamp = datetime.now(timezone.utc).isoformat()
         print(f"[run {i}/{len(todo)}] {stamp} {tag} seed{seed}", flush=True)
         t0 = time.time()
-        with open(log_file, "w") as fh:
-            rc = subprocess.run(cmd, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT).returncode
-        ok = (run_dir(bb, fold, cell, seed) / "summary.json").exists() and rc == 0
-        with open(progress, "a") as ph:
+        with open(log_file, "w", encoding="utf-8") as fh:
+            rc = subprocess.run(
+                cmd, cwd=ROOT, env=os.environ.copy(), stdout=fh,
+                stderr=subprocess.STDOUT,
+            ).returncode
+        verify_freeze(freeze_path, verify_input_hashes=False)
+        artifacts_ok, reason = completed_status(bb, fold, cell, seed, freeze_digest)
+        ok = artifacts_ok and rc == 0
+        with open(progress, "a", encoding="utf-8") as ph:
             ph.write(f"{datetime.now(timezone.utc).isoformat()}\t{tag}\t{seed}\t"
                      f"{'done' if ok else 'FAIL'}\t{time.time()-t0:.0f}s\n")
         if not ok:
-            print(f"[FAIL] {tag} seed{seed} (rc={rc}); see {log_file}", flush=True)
+            print(
+                f"[FAIL] {tag} seed{seed} (rc={rc}, validation={reason}); "
+                f"see {log_file.relative_to(ROOT)}",
+                flush=True,
+            )
             return 1
+    verify_freeze(freeze_path)
     print(f"[clean-comparison] DONE {datetime.now(timezone.utc).isoformat()}")
     return 0
 

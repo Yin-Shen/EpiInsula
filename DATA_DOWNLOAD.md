@@ -1,25 +1,28 @@
 # EpiInsula — data download manifest
 
 > Every raw bigWig comes from a public repository (ENCODE and the 4D Nucleome Data Portal).
-> Listed below are the exact accessions and download URLs for all input tracks, the target
+> Listed below are the exact accessions and provider records for all input tracks, the target
 > insulation score (IS) and the reference genome, for all four cell lines.
 >
-> One-shot download: `bash scripts/download_data.sh` (fetches every bigWig plus hg38 and checks
-> the file sizes).
+> One-shot download: `bash download_data.sh` (fetches the 28 core bigWigs and hg38 FASTA).
+> For 4DN files, the script queries each record's metadata and downloads its current public
+> `open_data_url`; the portal's `/@@download/` form is not used because it returns HTTP 403.
+> Local validation is a separate step described in section 5; no portal MD5 is claimed.
 >
-> Volume: about **22 GB** for training and evaluation (4 cell lines × ~5 GB epigenomic +
-> ~1.3 GB cohesin + 3.3 GB hg38 + a few kB of blacklist). The genome-browser panels of Figures 5
-> and 7 need a further **~23 GB** of Hi-C / Micro-C contact matrices; see section 4.
+> Transfer volume is approximately **24–25 GB** for the core files. Keeping both the compressed
+> and decompressed FASTA brings the raw footprint to roughly **28 GB**; allow at least 30 GB.
+> Building the four processed HDF5 files requires about another 75 GB (70 GiB). The optional
+> genome-browser contact matrices total approximately **31.3 GB**; see section 4.
 >
 > **The model reads six tracks per cell line**: ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac and
-> RAD21 (one RAD21 track per cell line). The second RAD21 track and SMC3 listed below were inputs
-> to an early cohesin ablation and are optional; the released model does not use them.
+> RAD21 (one RAD21 track per cell line). Legacy alternative-cohesin files are intentionally
+> excluded: they are not referenced by the current configs or a reproducible public ablation.
 
 ---
 
 ## 0. Directory layout
 
-The download must produce exactly this layout, otherwise the configs will not find the files:
+The minimum expected layout is:
 
 ```
 data/raw/
@@ -31,8 +34,7 @@ data/raw/
 │   ├── H1-hESC_H3K4me3_4DNFIQP1BBB3.bw
 │   ├── H1-hESC_IS_4DNFIUK3UVZX.bw         # target IS
 │   └── cohesin/
-│       ├── ENCFF791XXJ.bigWig             # RAD21 (ENCSR000BLD pooled) — model input
-│       └── ENCFF913JGA.bigWig             # RAD21_B (ENCSR000ECE pooled) — optional
+│       └── ENCFF791XXJ.bigWig             # RAD21 (ENCSR000BLD pooled) — model input
 ├── GM12878/
 │   ├── GM12878_ATAC-seq_ENCFF603BJO.bw
 │   ├── GM12878_CTCF_ENCFF734CUT.bw
@@ -41,8 +43,7 @@ data/raw/
 │   ├── GM12878_H3K4me3_ENCFF287HAO.bw
 │   ├── GM12878_IS_4DNFIUNXO8CU.bw
 │   └── cohesin/
-│       ├── ENCFF571ZJJ.bigWig             # RAD21, bio-rep[1,2] pooled — model input
-│       └── ENCFF235BXX.bigWig             # SMC3 — optional
+│       └── ENCFF571ZJJ.bigWig             # RAD21, bio-rep[1,2] pooled — model input
 ├── IMR-90/
 │   ├── IMR-90_ATAC-seq_ENCFF282RNO.bw
 │   ├── IMR-90_CTCF_ENCFF105FHL.bw
@@ -60,12 +61,12 @@ data/raw/
     ├── K562_H3K4me3_ENCFF253TOF.bw
     ├── K562_IS_4DNFIXU7QLG6.bw
     └── cohesin/
-        ├── ENCFF320RTQ.bigWig             # RAD21 (bio-rep1) — model input
-        └── ENCFF652NKM.bigWig             # RAD21_B (bio-rep2) — optional
+        └── ENCFF320RTQ.bigWig             # RAD21 (bio-rep1) — model input
 
 data/raw/reference/
-├── hg38.fa                                 # ~3.3 GB uncompressed; a .fai index is required
-└── ENCFF356LFX.bed.gz                      # ENCODE blacklist v2 (hg38)
+├── hg38.fa.gz                              # downloaded archive, retained by gunzip -k
+├── hg38.fa                                 # ~3.3 GB uncompressed
+└── hg38.fa.fai                             # required FASTA index
 ```
 
 ---
@@ -74,19 +75,17 @@ data/raw/reference/
 
 ### 1.1 H1-hESC
 
-| Track | Accession | Source | URL |
+| Track | Accession | Source | Provider record |
 |---|---|---|---|
-| ATAC-seq | 4DNFICPNO4M5 | 4DN | https://data.4dnucleome.org/files-processed/4DNFICPNO4M5/@@download/4DNFICPNO4M5.bw |
-| CTCF | ENCFF038RVZ | ENCODE | https://www.encodeproject.org/files/ENCFF038RVZ/@@download/ENCFF038RVZ.bigWig |
-| H3K27ac | 4DNFIRN137C9 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIRN137C9/@@download/4DNFIRN137C9.bw |
-| H3K4me1 | 4DNFIDPEPJ5B | 4DN | https://data.4dnucleome.org/files-processed/4DNFIDPEPJ5B/@@download/4DNFIDPEPJ5B.bw |
-| H3K4me3 | 4DNFIQP1BBB3 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIQP1BBB3/@@download/4DNFIQP1BBB3.bw |
-| **IS (target)** | 4DNFIUK3UVZX | 4DN | https://data.4dnucleome.org/files-processed/4DNFIUK3UVZX/@@download/4DNFIUK3UVZX.bw |
-| **RAD21 (model input)** | ENCFF791XXJ | ENCODE (ENCSR000BLD pooled, fold-change, GRCh38) | https://www.encodeproject.org/files/ENCFF791XXJ/@@download/ENCFF791XXJ.bigWig |
-| RAD21_B (optional, ablation) | ENCFF913JGA | ENCODE (ENCSR000ECE pooled, fold-change, GRCh38) | https://www.encodeproject.org/files/ENCFF913JGA/@@download/ENCFF913JGA.bigWig |
+| ATAC-seq | 4DNFICPNO4M5 | 4DN | https://data.4dnucleome.org/files-processed/4DNFICPNO4M5/ |
+| CTCF | ENCFF038RVZ | ENCODE | https://www.encodeproject.org/files/ENCFF038RVZ/ |
+| H3K27ac | 4DNFIRN137C9 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIRN137C9/ |
+| H3K4me1 | 4DNFIDPEPJ5B | 4DN | https://data.4dnucleome.org/files-processed/4DNFIDPEPJ5B/ |
+| H3K4me3 | 4DNFIQP1BBB3 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIQP1BBB3/ |
+| **IS (target)** | 4DNFIUK3UVZX | 4DN | https://data.4dnucleome.org/files-processed/4DNFIUK3UVZX/ |
+| **RAD21 (model input)** | ENCFF791XXJ | ENCODE (ENCSR000BLD pooled, fold-change, GRCh38) | https://www.encodeproject.org/files/ENCFF791XXJ/ |
 
-> The released model uses **ENCFF791XXJ** as the H1-hESC RAD21 track; ENCFF913JGA belongs to the
-> optional early two-channel cohesin ablation. ENCODE has no SMC3 ChIP-seq for H1-hESC.
+> The current six-track configuration uses **ENCFF791XXJ** as the H1-hESC RAD21 track.
 >
 > Note: an earlier manifest used `4DNFIRPM35DI` as the H1-hESC CTCF track. The 4DN metadata assign
 > that file to CTCF in H1-hESC differentiated to definitive endoderm, not to H1-hESC itself, so it
@@ -94,41 +93,39 @@ data/raw/reference/
 
 ### 1.2 GM12878
 
-| Track | Accession | Source | URL |
+| Track | Accession | Source | Provider record |
 |---|---|---|---|
-| ATAC-seq | ENCFF603BJO | ENCODE | https://www.encodeproject.org/files/ENCFF603BJO/@@download/ENCFF603BJO.bigWig |
-| CTCF | ENCFF734CUT | ENCODE | https://www.encodeproject.org/files/ENCFF734CUT/@@download/ENCFF734CUT.bigWig |
-| H3K27ac | ENCFF469WVA | ENCODE | https://www.encodeproject.org/files/ENCFF469WVA/@@download/ENCFF469WVA.bigWig |
-| H3K4me1 | ENCFF564KBE | ENCODE | https://www.encodeproject.org/files/ENCFF564KBE/@@download/ENCFF564KBE.bigWig |
-| H3K4me3 | ENCFF287HAO | ENCODE | https://www.encodeproject.org/files/ENCFF287HAO/@@download/ENCFF287HAO.bigWig |
-| **IS (target)** | 4DNFIUNXO8CU | 4DN | https://data.4dnucleome.org/files-processed/4DNFIUNXO8CU/@@download/4DNFIUNXO8CU.bw |
-| **RAD21 (model input)** | ENCFF571ZJJ | ENCODE (bio-rep[1,2] pooled fold-change) | https://www.encodeproject.org/files/ENCFF571ZJJ/@@download/ENCFF571ZJJ.bigWig |
-| SMC3 (optional, ablation) | ENCFF235BXX | ENCODE | https://www.encodeproject.org/files/ENCFF235BXX/@@download/ENCFF235BXX.bigWig |
+| ATAC-seq | ENCFF603BJO | ENCODE | https://www.encodeproject.org/files/ENCFF603BJO/ |
+| CTCF | ENCFF734CUT | ENCODE | https://www.encodeproject.org/files/ENCFF734CUT/ |
+| H3K27ac | ENCFF469WVA | ENCODE | https://www.encodeproject.org/files/ENCFF469WVA/ |
+| H3K4me1 | ENCFF564KBE | ENCODE | https://www.encodeproject.org/files/ENCFF564KBE/ |
+| H3K4me3 | ENCFF287HAO | ENCODE | https://www.encodeproject.org/files/ENCFF287HAO/ |
+| **IS (target)** | 4DNFIUNXO8CU | 4DN | https://data.4dnucleome.org/files-processed/4DNFIUNXO8CU/ |
+| **RAD21 (model input)** | ENCFF571ZJJ | ENCODE (bio-rep[1,2] pooled fold-change) | https://www.encodeproject.org/files/ENCFF571ZJJ/ |
 
 ### 1.3 IMR-90
 
-| Track | Accession | Source | URL |
+| Track | Accession | Source | Provider record |
 |---|---|---|---|
-| ATAC-seq | ENCFF282RNO | ENCODE | https://www.encodeproject.org/files/ENCFF282RNO/@@download/ENCFF282RNO.bigWig |
-| CTCF | ENCFF105FHL | ENCODE | https://www.encodeproject.org/files/ENCFF105FHL/@@download/ENCFF105FHL.bigWig |
-| H3K27ac | ENCFF699OAR | ENCODE | https://www.encodeproject.org/files/ENCFF699OAR/@@download/ENCFF699OAR.bigWig |
-| H3K4me1 | ENCFF221MJG | ENCODE | https://www.encodeproject.org/files/ENCFF221MJG/@@download/ENCFF221MJG.bigWig |
-| H3K4me3 | ENCFF376ZIM | ENCODE | https://www.encodeproject.org/files/ENCFF376ZIM/@@download/ENCFF376ZIM.bigWig |
-| **IS (target)** | 4DNFIZFI8U3R | 4DN | https://data.4dnucleome.org/files-processed/4DNFIZFI8U3R/@@download/4DNFIZFI8U3R.bw |
-| **RAD21 (model input)** | ENCFF048PZI | ENCODE (bio-rep[1,2] pooled fold-change) | https://www.encodeproject.org/files/ENCFF048PZI/@@download/ENCFF048PZI.bigWig |
+| ATAC-seq | ENCFF282RNO | ENCODE | https://www.encodeproject.org/files/ENCFF282RNO/ |
+| CTCF | ENCFF105FHL | ENCODE | https://www.encodeproject.org/files/ENCFF105FHL/ |
+| H3K27ac | ENCFF699OAR | ENCODE | https://www.encodeproject.org/files/ENCFF699OAR/ |
+| H3K4me1 | ENCFF221MJG | ENCODE | https://www.encodeproject.org/files/ENCFF221MJG/ |
+| H3K4me3 | ENCFF376ZIM | ENCODE | https://www.encodeproject.org/files/ENCFF376ZIM/ |
+| **IS (target)** | 4DNFIZFI8U3R | 4DN | https://data.4dnucleome.org/files-processed/4DNFIZFI8U3R/ |
+| **RAD21 (model input)** | ENCFF048PZI | ENCODE (bio-rep[1,2] pooled fold-change) | https://www.encodeproject.org/files/ENCFF048PZI/ |
 
 ### 1.4 K562
 
-| Track | Accession | Source | URL |
+| Track | Accession | Source | Provider record |
 |---|---|---|---|
-| ATAC-seq | ENCFF754EAC | ENCODE | https://www.encodeproject.org/files/ENCFF754EAC/@@download/ENCFF754EAC.bigWig |
-| CTCF | ENCFF979PWH | ENCODE | https://www.encodeproject.org/files/ENCFF979PWH/@@download/ENCFF979PWH.bigWig |
-| H3K27ac | ENCFF381NDD | ENCODE | https://www.encodeproject.org/files/ENCFF381NDD/@@download/ENCFF381NDD.bigWig |
-| H3K4me1 | ENCFF607SUJ | ENCODE | https://www.encodeproject.org/files/ENCFF607SUJ/@@download/ENCFF607SUJ.bigWig |
-| H3K4me3 | ENCFF253TOF | ENCODE | https://www.encodeproject.org/files/ENCFF253TOF/@@download/ENCFF253TOF.bigWig |
-| **IS (target)** | 4DNFIXU7QLG6 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIXU7QLG6/@@download/4DNFIXU7QLG6.bw |
-| **RAD21 (model input)** | ENCFF320RTQ | ENCODE (bio-rep1 fold-change) | https://www.encodeproject.org/files/ENCFF320RTQ/@@download/ENCFF320RTQ.bigWig |
-| RAD21_B (optional, ablation) | ENCFF652NKM | ENCODE (bio-rep2 fold-change) | https://www.encodeproject.org/files/ENCFF652NKM/@@download/ENCFF652NKM.bigWig |
+| ATAC-seq | ENCFF754EAC | ENCODE | https://www.encodeproject.org/files/ENCFF754EAC/ |
+| CTCF | ENCFF979PWH | ENCODE | https://www.encodeproject.org/files/ENCFF979PWH/ |
+| H3K27ac | ENCFF381NDD | ENCODE | https://www.encodeproject.org/files/ENCFF381NDD/ |
+| H3K4me1 | ENCFF607SUJ | ENCODE | https://www.encodeproject.org/files/ENCFF607SUJ/ |
+| H3K4me3 | ENCFF253TOF | ENCODE | https://www.encodeproject.org/files/ENCFF253TOF/ |
+| **IS (target)** | 4DNFIXU7QLG6 | 4DN | https://data.4dnucleome.org/files-processed/4DNFIXU7QLG6/ |
+| **RAD21 (model input)** | ENCFF320RTQ | ENCODE (bio-rep1 fold-change) | https://www.encodeproject.org/files/ENCFF320RTQ/ |
 
 > Note: an earlier manifest used `ENCFF920FUW` as the K562 ATAC-seq track. ENCODE assigns that file
 > to `ENCSR859USB`, described as K562 cells stained for GATA1 and sorted for the lowest 15 % of
@@ -140,15 +137,16 @@ data/raw/reference/
 
 | File | Purpose | URL |
 |---|---|---|
-| hg38.fa.gz | DNA sequence source for the one-hot encoder; GRCh38 primary assembly | https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz |
-| hg38.chrom.sizes | Chromosome lengths, used by pyBigWig | https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.chrom.sizes |
-| ENCFF356LFX.bed.gz | ENCODE blacklist v2 (hg38); masks low-quality signal regions | https://www.encodeproject.org/files/ENCFF356LFX/@@download/ENCFF356LFX.bed.gz |
+| hg38.fa.gz | GRCh38 reference used to validate chromosome lengths and window bounds through its `.fai` index; sequence-derived model channels are disabled | https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz |
+
+The current pipeline does not consume `hg38.chrom.sizes` or an ENCODE blacklist,
+so the download script does not fetch them and no blacklist masking is claimed.
 
 Decompress and index after downloading:
 
 ```bash
 cd data/raw/reference
-gunzip hg38.fa.gz
+gunzip -k hg38.fa.gz
 samtools faidx hg38.fa     # writes hg38.fa.fai
 export HG38_FA="$(pwd)/hg38.fa"
 ```
@@ -160,43 +158,58 @@ export HG38_FA="$(pwd)/hg38.fa"
 - **ENCODE** — every `ENCFF*` accession is from https://www.encodeproject.org/, openly accessible.
 - **4D Nucleome Data Portal** — every `4DNFI*` accession is from https://data.4dnucleome.org/,
   openly accessible, no registration required.
-- **bigWig type** — the epigenomic tracks are fold-change-over-control bigWigs; the IS track is the
-  insulation score computed from Hi-C on a 10 kb grid.
-- **Assembly** — GRCh38 / hg38 throughout, matching the target IS. If hg38.fa is already available
+- **Target processing** — the four 4DN target records are diamond-insulation bigWigs generated
+  with 5-kb source bins and a 100-kb diamond window. The builder averages that signal into
+  consecutive 10-kb model targets; `sample_pos` records each 10-kb bin start.
+- **Signal semantics** — assay and output-type metadata should be taken from the linked provider
+  records; the pipeline consumes their numerical bigWig values without changing accession labels.
+- **Assembly** — the 28 core inputs/targets use GRCh38 / hg38. If hg38.fa is already available
   locally, simply `export HG38_FA=/path/to/hg38.fa`.
 
 ---
 
 ## 4. Hi-C / Micro-C contact matrices (only for the Figure 5 and Figure 7 browser panels)
 
-Training and evaluation do not need these files. They are read only by
-`fig5_panelA_browser.py`, `fig5_panelB_browser.py`, `fig7_panelA_browser.py` and `fig7_compose.py`,
-and `download_data.sh` does not fetch them by default. The rendered browser panels ship with the
-code package, so the figures rebuild without these matrices.
+Training and evaluation in this repository do not need these files, and `download_data.sh` does
+not fetch them. They are listed here only to document the contact-map provenance of manuscript
+browser panels; figure-assembly assets are distributed separately from this model repository.
 
 | File | Cell line | Accession | Source | Approx. size | Default path |
 |---|---|---|---|---|---|
-| Hi-C `.mcool` | GM12878 | 4DNFIXVAKX9Q | 4DN | 3.7 GB | `data/raw/hic_4dn/4DNFIXVAKX9Q_GM12878.mcool` |
-| Hi-C `.mcool` | IMR-90 | 4DNFIJTOIGOI | 4DN | 7.8 GB | `data/raw/hic_4dn/4DNFIJTOIGOI.mcool` |
-| Hi-C `.mcool` | K562 | 4DNFI18UHVRO | 4DN | several GB | `data/raw/hic_4dn/4DNFI18UHVRO.mcool` |
-| Micro-C `.mcool` | GM12878 | GSE225201 | GEO | 11.2 GB | `data/raw/microc/GM12878_microc.mcool` |
-
-These paths can be overridden with `EPIINSULA_HIC_IMR90`, `EPIINSULA_HIC_K562` and
-`EPIINSULA_MICROC_GM12878`.
+| Hi-C `.mcool` | GM12878 | 4DNFIXVAKX9Q | 4DN | 3.897 GB | `data/raw/hic_4dn/4DNFIXVAKX9Q_GM12878.mcool` |
+| Hi-C `.mcool` | IMR-90 | 4DNFIJTOIGOI | 4DN | 8.308 GB | `data/raw/hic_4dn/4DNFIJTOIGOI.mcool` |
+| Hi-C `.mcool` | K562 | 4DNFI18UHVRO | 4DN | 7.921 GB | `data/raw/hic_4dn/4DNFI18UHVRO.mcool` |
+| Micro-C `.mcool` | GM12878 | GSE225201 (`GSE225201_GM12878_Micro-C.nodups.mapq_20.mcool`) | GEO | 11.158 GB | `data/raw/microc/GSE225201_GM12878_Micro-C.nodups.mapq_20.mcool` |
 
 > The GM12878 Micro-C map (GEO **GSE225201**, hg38, 1 kb) is the resolution control in Figure 5B:
-> the same cell type at higher resolution, which rules out a low-resolution or restriction-protocol
-> artefact. It is not independent biology, an independent laboratory, or generalisation evidence.
+> the same cell type at higher resolution, providing a qualitative check against a purely
+> low-resolution or restriction-protocol explanation. It is not independent biology, an
+> independent laboratory, or generalisation evidence.
 
 ---
 
 ## 5. Verification
 
-After downloading, run:
+First check that every expected file exists and is non-empty:
 
 ```bash
-python3 scripts/00_sanity_check.py
+bash download_data.sh --check
 ```
 
-It fails immediately if a bigWig is missing or if the chromosome naming is wrong (for example `1`
-instead of `chr1`).
+Then validate each six-track per-cell configuration:
+
+```bash
+for cell in h1hesc gm12878 imr90 k562; do
+    python3 scripts/check_data.py \
+        --phase-config "configs/inputs_${cell}.yaml" \
+        --output "results/logs/check_data_${cell}.json"
+done
+```
+
+`download_data.sh --check` checks the 28 core bigWigs, compressed/decompressed FASTA and `.fai`
+for local presence and non-zero size only. `scripts/check_data.py`
+opens the local bigWigs, checks required chromosome names and (in strict mode) chromosome lengths
+against the indexed FASTA, and samples windows to check shapes and finite values. The accession
+table, ENCODE endpoints and dynamically resolved 4DN URLs document intended provenance, but
+neither command compares a portal checksum/MD5 or independently proves that a local file has the
+stated accession.

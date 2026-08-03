@@ -1,10 +1,16 @@
 # EpiInsula
 
-Cell-type-specific prediction of the Hi-C insulation score from epigenomic tracks.
+Cell-type-specific prediction of the Hi-C insulation score from epigenomic
+tracks.
 
-A compact 1-D dilated residual convolutional network (583 681 parameters) regresses the
-10-kb Hi-C insulation score from six cell-type-specific epigenomic tracks — ATAC-seq, CTCF,
-H3K4me1, H3K4me3, H3K27ac and RAD21 — over a ±700 kb window, one model per cell line.
+EpiInsula is a 1-D dilated residual convolutional network (583,681 trainable
+parameters) that regresses a 10-kb model target derived from the 4DN
+diamond-insulation signal (5-kb source bins; 100-kb diamond window) from six
+cell-type-specific tracks—ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac and
+RAD21—over a ±700-kb window, with one model fitted per cell line.
+
+> **Status:** pre-submission research code. It has not been peer reviewed. No
+> tagged release, archival deposit or DOI is claimed for this repository.
 
 ## 1. Install
 
@@ -14,38 +20,63 @@ cd EpiInsula
 pip install -r requirements.txt
 ```
 
-Python ≥ 3.10 and PyTorch ≥ 2.1. A CUDA GPU is needed for training, not for inference.
+Python ≥3.10 and PyTorch ≥2.5 are required. A CUDA GPU is needed for practical
+training, not for the example forward pass. `requirements.txt` gives compatible
+version ranges; it is not an exact environment lockfile.
 
-## 2. Try it on the example data
+## 2. Run the example
 
 ```bash
 python demo.py
 ```
 
-`example_data/gm12878_chr1_example.npz` holds 128 real windows from GM12878 chromosome 1
-(6 tracks × 1400 bins, plus the measured insulation score). `demo.py` loads it, builds the
-network and runs a forward pass. Pass `--checkpoint` to use trained weights.
-
-## 3. Build the full dataset
+`example_data/gm12878_chr1_example.npz` contains 128 real GM12878 chromosome-1
+windows with six tracks and measured insulation. With no checkpoint, the demo
+uses random weights and is only a tensor/architecture smoke test. With a
+reference-training `best.pt`, it reconstructs the saved model, train-only input
+scaler, transform and target scale:
 
 ```bash
-bash download_data.sh                  # ENCODE + 4DN bigWigs and hg38 (~22 GB)
-export HG38_FA="$PWD/data/raw/reference/hg38.fa"
-python scripts/check_data.py           # channels, chromosome naming, indices
-python scripts/build_dataset.py --config configs/base.yaml \
-       --phase-config configs/inputs_gm12878.yaml
-python scripts/build_window_variant.py --half-window-kb 1000 --variant win1m
+python demo.py --checkpoint results/OOF_F0_gm12878_seed42/best.pt
 ```
 
-Accessions for every track and cell line are in `DATA_DOWNLOAD.md`.
+## 3. Build and verify the full processed inputs
+
+The YAML files under `configs/` are data-build manifests, not model-training
+configuration files. The training recipe is defined by `epiinsula/model.py`,
+`epiinsula/train.py` and `scripts/make_cv_manifest.py`.
+
+```bash
+bash download_data.sh                  # core public bigWigs and hg38
+export HG38_FA="$PWD/data/raw/reference/hg38.fa"
+
+for cell in h1hesc gm12878 imr90 k562; do
+    python scripts/check_data.py \
+        --phase-config "configs/inputs_${cell}.yaml" \
+        --output "results/logs/check_data_${cell}.json"
+done
+
+python scripts/build_window_variant.py --half-window-kb 1000 --variant win1m
+python scripts/verify_inputs.py --variant win1m
+```
+
+The core download is approximately 24–25 GB and occupies roughly 28 GB after
+the FASTA is decompressed; allow at least 30 GB for raw files. A full rebuild
+also creates approximately 75 GB (70 GiB) of processed HDF5 files, so at least
+110 GB of free space is prudent.
+
+The four merged per-cell configurations resolve to exactly the six epigenomic
+channels listed above; sequence-derived channels are explicitly disabled.
+Accessions, provider records and download logic are in `DATA_DOWNLOAD.md`. The
+checks validate local file presence, readability, chromosome structure, shapes
+and sampled finite values; they do not compare portal MD5 values or
+independently prove accession identity.
 
 ## 4. Train and evaluate
 
-Training uses a leakage-controlled protocol: the 22 autosomes are split into five
-chromosome-disjoint outer folds, every autosomal bin is scored out-of-fold exactly once, and
-all input and target scalers are fitted on training chromosomes only.
-
-Every autosome is held out exactly once:
+The reported design uses five chromosome-disjoint outer folds, four cell lines
+and three seeds (60 fits). Each autosome is held out exactly once; scalers are
+fitted only on the training chromosomes.
 
 | fold | validation | held-out test chromosomes |
 |---|---|---|
@@ -55,79 +86,109 @@ Every autosome is held out exactly once:
 | 3 | chr13 | chr4 chr7 chr12 chr18 |
 | 4 | chr17 | chr5 chr6 chr13 chr16 |
 
+After the four `win1m` HDF5 files have been built and verified:
+
 ```bash
-python scripts/make_cv_manifest.py     # 4 cell lines x 5 folds x 3 seeds = 60 runs
-python scripts/prepare_scalers.py      # train-only scalers, per fold and cell line
-python scripts/run_crossval.py         # executes the queue, resumable
-python scripts/analyze_oof.py          # pooled out-of-fold metrics
+python scripts/make_cv_manifest.py
+python scripts/prepare_scalers.py
+python scripts/make_freeze_manifest.py
+python scripts/run_crossval.py --dry-run --max-jobs 1
+python scripts/run_crossval.py
+python scripts/analyze_oof.py
 ```
 
-A single run, for reference:
+The generated freeze manifest SHA-256-hashes public source, the 20 exact
+fold/cell scaler files and all four processed HDF5 files; HDF5 size and mtime
+are also recorded for inexpensive between-job checks. `run_crossval.py`
+performs full HDF5 hash checks at queue boundaries, checks the remaining frozen
+identities around every expensive job, and refuses incomplete or recipe-
+inconsistent prior outputs.
+
+A single reference-CNN fit can also be launched directly:
 
 ```bash
 python -m epiinsula.train --cells gm12878 --seed 42 --variant win1m \
-    --coarse-half-kb 700 --lr 3e-4 --dropout 0.3 --weight-decay 1e-3 --width 128 \
-    --patience 12 --input-scaling train_robust --val-chroms 13 --test-chroms 0 10 14 19 20
+    --coarse-half-kb 700 --lr 3e-4 --dropout 0.3 --weight-decay 1e-3 \
+    --width 128 --patience 12 --input-scaling train_robust \
+    --val-chroms 13 --test-chroms 0 10 14 19 20
 ```
 
-The seven comparison methods are run by three scripts, all over the identical input,
-folds, seeds and target, so that any difference reflects the method and not the data:
+## 5. Comparison controls
+
+All controls use the same six tracks, ±700-kb window, chromosome folds, seeds,
+target and held-out loci. The CT-TADB-, preciseTAD- and pTADS-inspired controls
+are task adaptations: their inputs, targets and/or output heads differ from the
+published methods, so they are not reproductions of the original methods or
+their published performance.
 
 ```bash
-python scripts/run_comparisons.py     # CT-TADB, MLP, SimpleCNN  (neural, same stem/head)
-python scripts/run_tree_methods.py    # preciseTAD, pTADS        (random forest / LASSO)
-python scripts/run_classical_ml.py    # XGBoost, Ridge           (window summary features)
+for seed in 13 42 99; do
+    python scripts/run_comparisons.py --seed "$seed" --execute
+    python scripts/run_tree_methods.py --seed "$seed"
+done
+
+python scripts/aggregate_comparisons.py
+python scripts/run_classical_ml.py --execute --workers 2
 ```
 
-CT-TADB, preciseTAD and pTADS are reimplementations of published methods under this
-shared input contract, not reproductions of those methods on their own published tasks.
+`run_comparisons.py` is a plan-only dry run unless `--execute` is supplied.
+`run_classical_ml.py` likewise plans by default; after all fold/cell outputs are
+present and validated, it aggregates them automatically. The learned and
+task-adapted control runners bind outputs to the same freeze manifest and only
+resume past checkpoints whose recipe, model state, target rows and coordinates
+validate. An independent seed-42 comparison audit is optional and runs only
+when an external `--audit-dir` is supplied.
 
+## 6. Regeneration scope and provenance
 
-## 5. Layout
+This Git repository contains the model, data-build code, training/evaluation
+entry points, tests and a small example. It does not contain the approximately
+24–25 GB core raw download, approximately 75 GB (70 GiB) processed HDF5 files, trained
+checkpoints, all out-of-fold predictions or an exact frozen software
+environment. Consequently, the commands above are provenance-oriented
+regeneration entry points; the repository alone is not evidence that every
+reported manuscript number has been independently reproduced.
 
+Reference-CNN run outputs record source hashes, Git commit/dirty state, split
+and scaler provenance. `scripts/analyze_oof.py` refuses incomplete, recipe-
+inconsistent or split-inconsistent
+60-run matrices and reports seedwise raw-insulation metrics, a separately
+labeled ensemble summary and per-chromosome diagnostics.
+
+## 7. Test
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
 ```
-epiinsula/       model, data pipeline, training, comparison architectures
-scripts/         dataset build, cross-validation, evaluation, comparison methods
-configs/         base configuration and the per-cell input manifests
-example_data/    a 128-window slice for trying the model without the full download
-tests/           unit tests (python -m pytest tests -q)
+
+Tests that require the full HDF5 files are skipped when those files are absent.
+
+## 8. Layout
+
+```text
+epiinsula/       model, data pipeline, training and comparison architectures
+scripts/         build, freeze, cross-validation, evaluation and controls
+configs/         base and per-cell data-build manifests
+example_data/    128-window public-data slice for the CPU demo
+tests/           CPU unit and workflow-contract tests
 ```
 
-## 6. Citation
+## 9. Citation
 
-A manuscript describing EpiInsula is under review. Citation details will be
-added here once the paper is published.
+A manuscript describing EpiInsula is being prepared for submission. Until a
+formal publication citation is available, cite the repository and the exact
+Git commit used:
 
-Until then, please cite this repository:
-
-> Jin Y, Chen T, Gao J, Tong M, Xu G, Zhang X, Liu W, Shen Y.
-> EpiInsula: calibrated regression of the Hi-C insulation score from
-> cell-type-specific epigenomic signal. GitHub repository,
+> Jin Y, Chen T, Gao J, Tong M, Xu G, Zhang X, Liu W, Shen Y. EpiInsula:
+> calibrated regression of the Hi-C insulation score from cell-type-specific
+> epigenomic signal. GitHub repository,
 > https://github.com/Yin-Shen/EpiInsula
 
+The default branch is mutable. This repository currently has no tagged release
+or archival DOI.
 
-## 7. Reproducing the reported numbers
+## 10. License
 
-The out-of-fold predictions are written once per cell line, fold and seed, and every
-reported metric is computed from those files, so a number in the paper can be traced back
-to the run that produced it:
-
-```bash
-python scripts/analyze_oof.py         # pooled out-of-fold metrics, per cell line and seed
-python scripts/verify_dataset.py      # dataset integrity: shapes, indices, scaler provenance
-python scripts/verify_inputs.py       # input channels against the accession manifest
-```
-
-Correlation coefficients are computed at full precision and rounded once, to three decimal
-places, at the point of reporting. Percentages formed from two reported values are computed
-from those reported values, so the arithmetic in the paper can be reproduced by hand.
-
-## 8. Release and archiving
-
-Tagged releases correspond to manuscript versions. For citation of a fixed state of this
-code, use the archived snapshot rather than the branch head: releases are deposited and the
-resulting DOI is listed on the release page.
-
-## 9. License
-
-MIT — see [LICENSE](LICENSE).
+Software is MIT licensed; see `LICENSE`. `DATA_LICENSE.md` explains why that
+software license does not replace the original providers' data terms.

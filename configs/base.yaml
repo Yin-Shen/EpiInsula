@@ -1,3 +1,5 @@
+# Shared data-build defaults only; every build requires one inputs_<cell>.yaml
+# overlay. The model recipe and chromosome CV folds are defined in Python.
 project:
   name: EpiInsula
 
@@ -58,28 +60,16 @@ splits:
     - chr8
   test_chroms:
     - chr11
-  loco_holdout_cell_lines:
-    - K562
-  id_train_cell_lines:
-    - H1-hESC
-    - GM12878
-    - IMR-90
-  loco_train_cell_lines:
-    - H1-hESC
-    - GM12878
-    - IMR-90
+  loco_holdout_cell_lines: []
+  id_train_cell_lines: []
+  loco_train_cell_lines: []
 
-sampling:
-  modes:
-    - pooled
-    - per_cell
-  default_mode: per_cell
-
+# Numeric split labels are retained for the on-disk HDF5 schema; formal CV
+# derives its five folds from chrom_id rather than these build-time labels.
 split_ids:
   train: 0
   val: 1
   test_id: 2
-  test_loco: 3
 
 windows:
   bin_size: 10000
@@ -89,86 +79,9 @@ windows:
   coarse_step: 1000
 
 signals:
-  active:
-    - ATAC-seq
-    - CTCF
-    - H3K4me1
-    - H3K4me3
-    - H3K27ac
-  candidate_extensions:
-    - RAD21
-    - SMC3
-    - H3K36me3
-    - H3K27me3
+  active: []
 
-cell_lines:
-  H1-hESC:
-    signals:
-      ATAC-seq: data/raw/H1-hESC/H1-hESC_ATAC-seq_4DNFICPNO4M5.bw
-      CTCF: data/raw/H1-hESC/H1-hESC_CTCF_ENCFF038RVZ.bigWig
-      H3K4me1: data/raw/H1-hESC/H1-hESC_H3K4me1_4DNFIDPEPJ5B.bw
-      H3K4me3: data/raw/H1-hESC/H1-hESC_H3K4me3_4DNFIQP1BBB3.bw
-      H3K27ac: data/raw/H1-hESC/H1-hESC_H3K27ac_4DNFIRN137C9.bw
-    target: data/raw/H1-hESC/H1-hESC_IS_4DNFIUK3UVZX.bw
-  GM12878:
-    signals:
-      ATAC-seq: data/raw/GM12878/GM12878_ATAC-seq_ENCFF603BJO.bw
-      CTCF: data/raw/GM12878/GM12878_CTCF_ENCFF734CUT.bw
-      H3K4me1: data/raw/GM12878/GM12878_H3K4me1_ENCFF564KBE.bw
-      H3K4me3: data/raw/GM12878/GM12878_H3K4me3_ENCFF287HAO.bw
-      H3K27ac: data/raw/GM12878/GM12878_H3K27ac_ENCFF469WVA.bw
-    target: data/raw/GM12878/GM12878_IS_4DNFIUNXO8CU.bw
-  IMR-90:
-    signals:
-      ATAC-seq: data/raw/IMR-90/IMR-90_ATAC-seq_ENCFF282RNO.bw
-      CTCF: data/raw/IMR-90/IMR-90_CTCF_ENCFF105FHL.bw
-      H3K4me1: data/raw/IMR-90/IMR-90_H3K4me1_ENCFF221MJG.bw
-      H3K4me3: data/raw/IMR-90/IMR-90_H3K4me3_ENCFF376ZIM.bw
-      H3K27ac: data/raw/IMR-90/IMR-90_H3K27ac_ENCFF699OAR.bw
-    target: data/raw/IMR-90/IMR-90_IS_4DNFIZFI8U3R.bw
-  K562:
-    signals:
-      ATAC-seq: data/raw/K562/K562_ATAC-seq_ENCFF754EAC.bigWig
-      CTCF: data/raw/K562/K562_CTCF_ENCFF979PWH.bw
-      H3K4me1: data/raw/K562/K562_H3K4me1_ENCFF607SUJ.bw
-      H3K4me3: data/raw/K562/K562_H3K4me3_ENCFF253TOF.bw
-      H3K27ac: data/raw/K562/K562_H3K27ac_ENCFF381NDD.bw
-    target: data/raw/K562/K562_IS_4DNFIXU7QLG6.bw
-
-model:
-  architecture: DualScaleModel
-  hidden_dim: 256
-  n_heads: 4
-  n_layers: 3
-  dropout: 0.3
-  per_signal_channels: 48
-
-training:
-  seed: 13
-  batch_size: 128
-  lr: 0.00005
-  weight_decay: 0.0005
-  max_epochs: 80
-  patience: 20
-  huber_delta: 1.0
-  target_pearson: 0.8
-  baseline_gate_pearson: 0.7
-  no_improvement_limit: 3
-
-paths:
-  weights: weights
-  processed: data/processed
-  joint_h5: data/processed/joint_v7.h5
-  processed_stats: data/processed/joint_v7_stats.json
-  cell_line_map: data/processed/cell_line_map.json
-  chrom_map: data/processed/chrom_map.json
-  logs: results/logs
-  predictions: results/predictions
-  figures: results/figures
-  reports: reports
-  v6_checkpoint: weights/v6_best_model_v6.pt
-  fine_scalers: data/processed/scalers/fine
-  coarse_scalers: data/processed/scalers/coarse
+cell_lines: {}
 
 sanity:
   sample_centers:

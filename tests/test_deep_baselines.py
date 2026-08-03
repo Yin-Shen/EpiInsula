@@ -1,10 +1,9 @@
-"""CPU synthetic-tensor tests for the classic deep baselines (LSTM/GRU/TCN/MLP).
+"""CPU synthetic-tensor tests for the MLP and shallow-CNN controls.
 
 These use only random tensors -- no HDF5, no GPU -- and verify:
   * each backbone matches the shared interface (B, 6, L) -> (B,) with finite output,
   * gradients flow (finite),
-  * each is registered in backbones.BACKBONES so "train_backbone.py --backbone
-    {mlp|simplecnn|cttadb}" resolves it,
+  * each is registered in backbones.BACKBONES so ``train_backbone.py`` resolves it,
   * PARAM_COUNTS is honestly reported and in the target neighbourhood of the
     reference CNN (583,681 params).
 """

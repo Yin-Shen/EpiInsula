@@ -161,18 +161,21 @@ def verify_processed_dict(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def finalize(cfg: dict[str, Any], h5_path: Path, issues: list[dict[str, Any]], summary: dict[str, Any]) -> dict[str, Any]:
+    root = project_root()
     out = {
         "status": "PASS" if not issues else "FAIL",
-        "h5_path": str(h5_path),
+        "h5_path": h5_path.relative_to(root).as_posix(),
         "n_issues": len(issues),
         "issues": issues,
         "summary": summary,
     }
-    path = resolve_path(cfg["paths"]["logs"], project_root()) / "processed_verification.json"
+    path = root / "results/logs" / f"{h5_path.stem}_verification.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     if not issues:
-        log_progress(f"Step 1 verify completed h5={h5_path}")
+        log_progress(
+            f"Step 1 verify completed h5={h5_path.relative_to(root).as_posix()}"
+        )
     else:
         log_progress(f"Step 1 verify failed n_issues={len(issues)}")
     return out

@@ -1,27 +1,22 @@
-"""Standalone training driver for the architecture-ablation result (R3):
-identical data pipeline / loss / optimizer / early-stopping / split as
-epiinsula.train, but with a swappable backbone
-(cnn|transformer|hybrid|ssm) instead of hardcoding DilatedISRegressor.
+"""Train an implemented learned control under the reference-CNN protocol.
 
-This file is a thin wrapper: it imports and reuses
-train._batch_pearson_loss, train._lr_at, train._iter_batches,
-train.evaluate_split, train.set_seed VERBATIM (no reimplementation) and only
-replaces the single line that instantiates the model, so a CNN run through
-this script reproduces train.py's own numbers exactly (use --backbone cnn as
-a sanity check before trusting the other three).
+The driver uses the same data loader, loss helpers, learning-rate schedule,
+optimizer family, early-stopping rule and split contract as ``epiinsula.train``
+while replacing the model. Supported control names come from
+``epiinsula.backbones.BACKBONES``; ``cnn`` is retained as a reference-driver
+sanity arm.
 
 Usage (run from the package root, one GPU):
 
-    PYTHONPATH=. python3 pipeline/train_backbone.py \
-        --backbone transformer --cells h1hesc --seed 42 \
+    python3 scripts/train_backbone.py \
+        --backbone ct_tadb --cells h1hesc --seed 42 \
         --variant win1m --coarse-half-kb 700 --lr 3e-4 --dropout 0.3 \
-        --weight-decay 1e-3 --val-chroms 7 --test-chroms 9 15 19 \
-        --tag ARCH_transformer_h1hesc
+        --weight-decay 1e-3 --val-chroms 13 \
+        --test-chroms 0 10 14 19 20 --tag CMP_ct_tadb_F0_h1hesc
 
 Output layout matches train.py: results/{tag}_seed{seed}/
     {best.pt, test_predictions.npz, summary.json, history.json}
-so all existing downstream scripts (boundary.py, analyze_main_table_stats.py,
-etc.) work unmodified on architecture-ablation runs too.
+using the same core filenames as reference runs.
 """
 from __future__ import annotations
 
@@ -40,16 +35,14 @@ import torch
 import sys
 ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(ROOT))
-# Reuse verbatim from the reference trainer -- no reimplementation of the
-# training loop, loss, LR schedule, or evaluation logic.
+# Reuse the reference trainer's configuration and numerical helpers.
 from epiinsula.train import (
-    TrainConfig, set_seed, evaluate_split, _lr_at, _iter_batches, _batch_pearson_loss,
+    TrainConfig, set_seed, evaluate_split, _lr_at, _iter_batches,
+    _batch_pearson_loss, _run_provenance, _sha256,
 )
 from epiinsula.data import EPI_NAMES, DataConfig, build_datasets
 from epiinsula.model import DilatedISRegressor, ModelConfig
 
-# backbones.py must be placed at epiinsula/backbones.py in the repo
-# (see the accompanying "where to copy files" note) for this import to work.
 from epiinsula.backbones import BACKBONES
 
 
@@ -59,10 +52,10 @@ LOSS_CHOICES = ("huber_corr", "mse", "mse_corr")
 def compute_loss(pred: torch.Tensor, yb: torch.Tensor, loss_name: str, cfg: TrainConfig):
     """Training loss selection for the --loss ablation.
 
-    huber_corr (default) is bit-identical to train.py's hardcoded objective
+    huber_corr (default) is the same objective as train.py's hardcoded objective
     (Huber(beta) + pearson_weight * (1 - batch Pearson)); the other two swap
     the point term for MSE, with/without the same correlation term. The
-    default path reproduces train.py's CNN numbers exactly.
+    default path matches the reference objective definition.
     """
     pred = pred.float()
     if loss_name == "huber_corr":
@@ -91,6 +84,16 @@ def build_model(backbone: str, n_tracks: int, dropout: float):
 
 def train_one(args) -> dict:
     set_seed(args.seed)
+    run_provenance = _run_provenance()
+    run_provenance["source_sha256"].update({
+        relative: _sha256(ROOT / relative)
+        for relative in (
+            "scripts/train_backbone.py",
+            "epiinsula/backbones.py",
+            "epiinsula/deep_baselines.py",
+            "epiinsula/tad_methods.py",
+        )
+    })
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     drop = set(args.drop_channel)
     epi_channels = tuple(i for i, name in enumerate(EPI_NAMES) if name not in drop)
@@ -206,7 +209,8 @@ def train_one(args) -> dict:
                 "input_standardizer": (
                     bundle.input_standardizer.as_dict()
                     if bundle.input_standardizer is not None else None
-                )},
+                ),
+                "run_provenance": run_provenance},
                out_dir / "best.pt")
     np.savez_compressed(out_dir / "test_predictions.npz", pred_std=test_pred, y_std=bundle.test.y_std,
                          y_raw=bundle.test.y_raw, cell=bundle.test.cell, chrom=bundle.test.chrom, pos=bundle.test.pos)
@@ -234,6 +238,7 @@ def train_one(args) -> dict:
             bundle.input_standardizer.as_dict()
             if bundle.input_standardizer is not None else None
         ),
+        "run_provenance": run_provenance,
         "wall_time_sec": time.time() - t0,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
@@ -247,7 +252,7 @@ def main() -> int:
     p.add_argument("--backbone", required=True, choices=["cnn", *sorted(BACKBONES)])
     p.add_argument("--loss", default="huber_corr", choices=list(LOSS_CHOICES),
                    help="training loss: huber_corr (default, = train.py's Huber+0.3*(1-Pearson)), "
-                        "mse, or mse_corr (MSE+0.3*(1-Pearson)). Default reproduces train.py exactly.")
+                        "mse, or mse_corr (MSE+0.3*(1-Pearson)).")
     p.add_argument("--cells", nargs="+", default=["h1hesc"])
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--max-epochs", type=int, default=60)
@@ -270,8 +275,8 @@ def main() -> int:
                    help="fraction of train loci, seed-deterministic (data-efficiency); default 1.0")
     p.add_argument("--no-amp", action="store_true")
     p.add_argument("--no-reverse-aug", action="store_true")
-    p.add_argument("--val-chroms", nargs="*", type=int, default=[7])
-    p.add_argument("--test-chroms", nargs="*", type=int, default=[9, 15, 19])
+    p.add_argument("--val-chroms", nargs="+", type=int, required=True)
+    p.add_argument("--test-chroms", nargs="+", type=int, required=True)
     p.add_argument("--drop-channel", nargs="*", default=[], choices=list(EPI_NAMES))
     args = p.parse_args()
     if len(args.cells) != 1:
