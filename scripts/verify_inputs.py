@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -22,7 +23,6 @@ ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[1]
 CELLS = ("h1hesc", "gm12878", "imr90", "k562")
 EXPECTED_CHANNELS = [
     "ATAC-seq", "CTCF", "H3K4me1", "H3K4me3", "H3K27ac", "RAD21",
-    "SEQ_A", "SEQ_C", "SEQ_G", "SEQ_T", "SEQ_CPG",
 ]
 EXPECTED = {  # split name -> chromosomes
     "val": {"chr8"},
@@ -31,13 +31,14 @@ EXPECTED = {  # split name -> chromosomes
 AUDIT_COUNTS = {"h1hesc": 271330, "gm12878": 275008, "imr90": 273692, "k562": 275800}
 
 
-def h5_path(cell: str) -> Path:
-    return ROOT / f"data/processed/joint_v8_{cell}_unified.h5"
+def h5_path(cell: str, variant: str) -> Path:
+    return ROOT / f"data/processed/joint_v8_{cell}_{variant}.h5"
 
 
-def verify_cell(cell: str) -> dict:
-    path = h5_path(cell)
-    rep: dict = {"cell": cell, "path": str(path), "ok": True, "problems": []}
+def verify_cell(cell: str, variant: str) -> dict:
+    path = h5_path(cell, variant)
+    rep: dict = {"cell": cell, "path": str(path.relative_to(ROOT)),
+                 "ok": True, "problems": []}
     with h5py.File(path, "r") as f:
         n = f["y"].shape[0]
         rep["n_samples"] = int(n)
@@ -46,9 +47,14 @@ def verify_cell(cell: str) -> dict:
         chrom_map = json.loads(f.attrs["chrom_map"])
         split_ids = json.loads(f.attrs["split_ids"])
         rep["channels"] = channels
-        rep["config_path"] = str(f.attrs.get("config_path", "<missing>"))
-        rep["has_provenance_md5"] = any(
-            "md5" in k.lower() or "accession" in k.lower() for k in f.attrs
+        stored_config = str(f.attrs.get("config_path", "<missing>"))
+        rep["config_path"] = (
+            "<missing>" if stored_config == "<missing>" else Path(stored_config).name
+        )
+        # An accession-related attribute is only a provenance hint; it is not
+        # remote-portal checksum or identity verification.
+        rep["has_source_provenance_metadata"] = any(
+            "accession" in k.lower() for k in f.attrs
         )
 
         if channels != EXPECTED_CHANNELS:
@@ -63,6 +69,18 @@ def verify_cell(cell: str) -> dict:
                 rep["problems"].append(f"{k} length {f[k].shape[0]} != y {n}")
         rep["X_coarse_shape"] = list(f["X_coarse"].shape)
         rep["X_fine_shape"] = list(f["X_fine"].shape)
+        expected_coarse_bins = {"unified": 500, "win1m": 2000}.get(variant)
+        if f["X_coarse"].shape[1] != 6 or (
+            expected_coarse_bins is not None
+            and f["X_coarse"].shape[2] != expected_coarse_bins
+        ):
+            rep["ok"] = False
+            rep["problems"].append(
+                f"unexpected X_coarse shape for {variant}: {f['X_coarse'].shape}"
+            )
+        if f["X_fine"].shape[1] != 6:
+            rep["ok"] = False
+            rep["problems"].append(f"unexpected X_fine channels: {f['X_fine'].shape}")
 
         y = f["y"][:].astype(np.float64)
         valid = f["valid_mask"][:].astype(bool)
@@ -132,15 +150,20 @@ def verify_cell(cell: str) -> dict:
         rep["median_grid_spacing_bp"] = int(np.median(spacings)) if spacings else -1
 
         # count vs audit
-        rep["audit_count"] = AUDIT_COUNTS.get(cell)
+        rep["audit_count"] = AUDIT_COUNTS.get(cell) if variant == "unified" else None
         rep["count_delta_vs_audit"] = (
-            int(n - AUDIT_COUNTS[cell]) if cell in AUDIT_COUNTS else None
+            int(n - AUDIT_COUNTS[cell])
+            if variant == "unified" and cell in AUDIT_COUNTS else None
         )
     return rep
 
 
 def main() -> int:
-    reports = [verify_cell(c) for c in CELLS]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--variant", default="win1m")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    reports = [verify_cell(c, args.variant) for c in CELLS]
 
     # cross-cell consistency
     cross = {"ok": True, "problems": []}
@@ -159,19 +182,24 @@ def main() -> int:
 
     out = {"cells": reports, "cross_cell": cross,
            "all_ok": all(r["ok"] for r in reports) and cross["ok"]}
-    (ROOT / "reports").mkdir(exist_ok=True)
-    (ROOT / "reports/verify_clean_data_20260626.json").write_text(json.dumps(out, indent=2))
+    output = args.output or ROOT / f"reports/verify_inputs_{args.variant}.json"
+    if not output.is_absolute():
+        output = ROOT / output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(out, indent=2), encoding="utf-8")
 
     for r in reports:
         flag = "OK " if r["ok"] else "FAIL"
         yst = r["y_stats"]
-        print(f"[{flag}] {r['cell']:8s} n={r['n_samples']} (Δaudit={r['count_delta_vs_audit']:+d}) "
+        delta = r["count_delta_vs_audit"]
+        delta_text = f"{delta:+d}" if delta is not None else "n/a"
+        print(f"[{flag}] {r['cell']:8s} n={r['n_samples']} (Δaudit={delta_text}) "
               f"valid={r['valid_rate']:.3f} grid={r['median_grid_spacing_bp']}bp "
               f"dup={r['n_duplicate_locus']} y[min/med/max]={yst['min']:.2f}/{yst['median']:.2f}/{yst['max']:.2f}")
         print(f"        splits: {r['split_to_chroms']['val']=} {r['split_to_chroms']['test_id']=} "
               f"train_n={r['split_counts'].get('train')} val_n={r['split_counts'].get('val')} test_n={r['split_counts'].get('test_id')}")
         print(f"        config_path={Path(r['config_path']).name if r['config_path']!='<missing>' else '<missing>'} "
-              f"provenance_md5_in_attrs={r['has_provenance_md5']}")
+              f"source_provenance_metadata={r['has_source_provenance_metadata']}")
         if r["problems"]:
             print(f"        PROBLEMS: {r['problems']}")
     print(f"\ncross-cell: {'OK' if cross['ok'] else 'FAIL'} {cross['problems']}")

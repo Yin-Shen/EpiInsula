@@ -1,9 +1,7 @@
-"""Recompute shallow baselines (B0-B3) at the LOCKED +/-700 kb window.
+"""Compute shallow baselines (B0-B3) at the reference +/-700 kb window.
 
-Why: the main table mixes windows -- the model is +/-700 kb (M700 runs) but the
-baselines in master_summary.json were computed at +/-250 kb (unified). A reviewer
-catches a window-inconsistent table in one line. This recomputes B0/B1/B2/B3 on
-EXACTLY the model's +/-700 kb input so 'model - XGBoost' is a same-window gain.
+All four baselines use exactly the reference model's input window so comparisons
+against the CNN are window matched.
 
 Crop is identical to train.py: win1m coarse is (n, 6, 2000) at 1 kb (+/-1000 kb);
 keep = 700*2 = 1400 center bins -> cols [300:1700]. arcsinh+clip is elementwise,
@@ -13,7 +11,7 @@ Baseline definitions and hyperparameters are reused verbatim from
 epiinsula/baselines.py (featurize, CTCF columns, Ridge alpha grid,
 XGBoost params), so only the input window changes.
 
-Output: results/baselines_win700/{cell}.json
+Output: ``results/baselines_win700/{cell}.json``.
 """
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ import json
 import math
 import platform
 from pathlib import Path
-import shlex
 import sys
 import time
 
@@ -44,6 +41,7 @@ from epiinsula.data import (
     InputStandardizer,
     fit_input_standardizer,
 )
+from epiinsula.provenance import git_provenance, portable_command, portable_cwd
 
 ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[1]))
 CACHE = ROOT / "data/processed/cache"
@@ -53,9 +51,10 @@ HALF_KB = 700
 CLIP = 30.0
 CHUNK = 40000
 SOURCE_FILES = (
-    "pipeline/baseline_features.py",
+    "scripts/baseline_features.py",
     "epiinsula/baselines.py",
     "epiinsula/data.py",
+    "epiinsula/provenance.py",
 )
 FEATURE_GROUPS = ("mean", "max", "std", "center", "center_50kb_mean", "center_200kb_mean")
 
@@ -73,8 +72,8 @@ def _run_provenance() -> dict:
 
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
-        "command": shlex.join([sys.executable, *sys.argv]),
-        "cwd": str(Path.cwd().resolve()),
+        "command": portable_command([sys.executable, *sys.argv], ROOT),
+        "cwd": portable_cwd(ROOT),
         "python": platform.python_version(),
         "numpy": np.__version__,
         "scipy": scipy.__version__,
@@ -83,8 +82,7 @@ def _run_provenance() -> dict:
         "source_sha256": {
             relative: _file_sha256(ROOT / relative) for relative in SOURCE_FILES
         },
-        "git_commit": None,
-        "git_note": "workspace is not a git repository at run time",
+        **git_provenance(ROOT),
     }
 
 

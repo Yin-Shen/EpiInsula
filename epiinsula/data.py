@@ -1,21 +1,23 @@
 """Pooled multi-cell data loading for EpiInsula.
 
-Reads the per-cell unified HDF5 files produced by ``scripts/10_build_processed.py``
-and exposes a clean, leakage-controlled dataset for DIRECT insulation-score
+Reads the per-cell HDF5 files produced by ``scripts/build_dataset.py`` or
+``scripts/build_window_variant.py`` and exposes a leakage-controlled dataset for
+direct insulation-score
 regression. It deliberately uses none of the prior consensus/M0/deviation/LOCO
 machinery: each sample is simply (six epigenomic tracks in a local window) ->
 (insulation score at the window center).
 
-HDF5 schema (per cell, verified):
-  X_coarse  (n, 11, L) float32     # L=500 (`unified`) or 2000 (`win1m`) at 1 kb
-  X_fine    (n, 11, 100) float32   # 11 channels x 100 x 200 bp bins = +/-10 kb
+HDF5 schema (per cell):
+  X_coarse  (n, C, L) float32      # L=500 (`unified`) or 2000 (`win1m`) at 1 kb
+  X_fine    (n, C, 100) float32    # 100 x 200 bp bins = +/-10 kb
   y         (n,)         float32   # log2 insulation score at the 10 kb center bin
   split_id  (n,)         int8      # 0 train, 1 val, 2 test_id
   valid_mask(n,)         bool
   chrom_id  (n,)         int8
   sample_pos(n,)         int64
-  channels 0..5 = ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac, RAD21 (the six inputs)
-  channels 6..10 = sequence (unused by this model)
+  C=6 in the public data-build configuration: ATAC-seq, CTCF, H3K4me1,
+  H3K4me3, H3K27ac and RAD21. Legacy local HDF5 files may contain five extra
+  sequence-derived channels; the training loader always selects channels 0..5.
 """
 from __future__ import annotations
 
@@ -65,7 +67,7 @@ class DataConfig:
     input_clip: float = 30.0          # generous clip applied AFTER arcsinh (rarely binds)
     use_arcsinh: bool = True
     epi_channels: tuple[int, ...] = EPI_CHANNELS
-    variant: str = "unified"          # which rebuilt H5 to read: "unified" (+/-250kb) or "win500" (+/-500kb)
+    variant: str = "unified"          # rebuilt H5 variant, e.g. unified (+/-250 kb) or win1m (+/-1 Mb)
     # `train_robust` is the scientifically safe default.  The HDF5 values are
     # already in an older RobustScaler coordinate, so we fit a second affine
     # RobustScaler on runtime TRAIN chromosomes only.  The affine composition
@@ -399,7 +401,7 @@ def _fit_cell_input_standardizer(cell: str, config: DataConfig) -> tuple[
     stat = path.stat()
     train_chroms = sorted(int(value) for value in np.unique(train_chrom))
     provenance = {
-        "h5_path": str(path.resolve()),
+        "h5_path": path.relative_to(ROOT).as_posix(),
         "h5_size_bytes": int(stat.st_size),
         "h5_mtime_ns": int(stat.st_mtime_ns),
         "train_chrom_ids": train_chroms,
@@ -416,8 +418,8 @@ def _fit_cell_input_standardizer(cell: str, config: DataConfig) -> tuple[
     return center, scale, provenance
 
 
-def _input_scaler_manifest_path(cell: str, config: DataConfig) -> Path:
-    key = {
+def _input_scaler_key(cell: str, config: DataConfig) -> dict:
+    return {
         "method": INPUT_SCALER_METHOD,
         "cell": cell,
         "variant": config.variant,
@@ -425,10 +427,17 @@ def _input_scaler_manifest_path(cell: str, config: DataConfig) -> Path:
         "test_chroms": list(config.test_chroms) if config.test_chroms is not None else None,
         "max_values_per_channel": config.input_scaler_max_values_per_channel,
     }
+
+
+def _input_scaler_manifest_path(
+    cell: str, config: DataConfig, *, root: Path | None = None
+) -> Path:
+    key = _input_scaler_key(cell, config)
     digest = hashlib.sha256(
         json.dumps(key, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()[:16]
-    return ROOT / "data/processed/input_scalers" / f"{cell}_{config.variant}_{digest}.json"
+    base = ROOT if root is None else root
+    return base / "data/processed/input_scalers" / f"{cell}_{config.variant}_{digest}.json"
 
 
 def _load_cached_input_scaler(
@@ -447,13 +456,15 @@ def _load_cached_input_scaler(
         return None
     if payload.get("method") != INPUT_SCALER_METHOD:
         return None
+    if payload.get("config_key") != _input_scaler_key(cell, config):
+        return None
     path = h5_path(cell, config.variant)
     if not path.exists():
         return None
     stat = path.stat()
     provenance = dict(payload.get("provenance", {}))
     if (
-        provenance.get("h5_path") != str(path.resolve())
+        provenance.get("h5_path") != path.relative_to(ROOT).as_posix()
         or int(provenance.get("h5_size_bytes", -1)) != int(stat.st_size)
         or int(provenance.get("h5_mtime_ns", -1)) != int(stat.st_mtime_ns)
     ):
@@ -462,7 +473,7 @@ def _load_cached_input_scaler(
     scale = {int(key): float(value) for key, value in payload["scale"].items()}
     if set(center) != set(EPI_CHANNELS) or set(scale) != set(EPI_CHANNELS):
         return None
-    provenance["input_scaler_manifest_path"] = str(manifest.resolve())
+    provenance["input_scaler_manifest_path"] = manifest.relative_to(ROOT).as_posix()
     provenance["input_scaler_manifest_sha256"] = stored_digest
     return center, scale, provenance
 
@@ -480,6 +491,7 @@ def _save_input_scaler_manifest(
         "method": INPUT_SCALER_METHOD,
         "cell": cell,
         "variant": config.variant,
+        "config_key": _input_scaler_key(cell, config),
         "center": {str(key): value for key, value in center.items()},
         "scale": {str(key): value for key, value in scale.items()},
         "provenance": provenance,
@@ -505,6 +517,10 @@ def fit_input_standardizer(
     for cell in selected_cells:
         cached = _load_cached_input_scaler(cell, config)
         if cached is None:
+            if os.environ.get("EPIINSULA_REQUIRE_FROZEN_SCALERS") == "1":
+                raise RuntimeError(
+                    f"missing or invalid frozen input scaler for {cell}; refusing to recompute"
+                )
             cached = _fit_cell_input_standardizer(cell, config)
             _save_input_scaler_manifest(cell, config, *cached)
             cached = _load_cached_input_scaler(cell, config)

@@ -17,6 +17,7 @@ from sklearn.preprocessing import RobustScaler
 from epiinsula.bigwig import CellLineSpec, load_cell_specs, open_bigwig
 from epiinsula.config import chromosome_order, input_channel_count, input_channel_names, load_config, project_root, resolve_path, resolve_reference_fasta, sequence_feature_names
 from epiinsula.progress import log_progress
+from epiinsula.provenance import portable_path
 
 
 @dataclass(frozen=True)
@@ -389,7 +390,9 @@ def build_processed(config_path: str | Path | dict[str, Any]) -> BuildResult:
     by_cell_chrom = []
     by_split = defaultdict(int)
     with h5py.File(h5_path, "w") as h5:
-        h5.attrs["config_path"] = str(Path(cfg.get("_config_path", "merged_config")).resolve()) if cfg.get("_config_path") else "merged_config"
+        h5.attrs["config_path"] = portable_path(
+            cfg.get("_config_path", "merged_config"), root
+        )
         h5.attrs["signal_order"] = json.dumps(cfg["signals"]["active"], ensure_ascii=False)
         h5.attrs["input_channel_order"] = json.dumps(input_channel_names(cfg), ensure_ascii=False)
         h5.attrs["cell_line_map"] = json.dumps(cell_map, ensure_ascii=False)
@@ -413,7 +416,7 @@ def build_processed(config_path: str | Path | dict[str, Any]) -> BuildResult:
                 fasta.close()
     total = int(sum(by_split.values()))
     payload = {
-        "h5_path": str(h5_path),
+        "h5_path": h5_path.relative_to(root).as_posix(),
         "n_samples": total,
         "by_split": dict(by_split),
         "by_cell_chrom": by_cell_chrom,
@@ -422,5 +425,8 @@ def build_processed(config_path: str | Path | dict[str, Any]) -> BuildResult:
         "split_ids": cfg["split_ids"],
     }
     append_json(stats_path, payload)
-    log_progress(f"Step 1 build completed n_samples={total} h5={h5_path}")
+    log_progress(
+        f"Step 1 build completed n_samples={total} "
+        f"h5={h5_path.relative_to(root).as_posix()}"
+    )
     return BuildResult(h5_path=h5_path, stats_path=stats_path, n_samples=total)

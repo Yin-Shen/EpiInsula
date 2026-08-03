@@ -19,6 +19,7 @@ import numpy as np
 import torch
 from scipy.signal import find_peaks
 
+from epiinsula.checkpoint import load_checkpoint
 from epiinsula.data import (
     DataConfig,
     fit_y_standardizer,
@@ -32,7 +33,7 @@ BIN_BP = 10_000
 
 
 def _load_model(run_dir: Path, device: torch.device) -> DilatedISRegressor:
-    ckpt = torch.load(run_dir / "best.pt", map_location=device, weights_only=False)
+    ckpt = load_checkpoint(run_dir / "best.pt", map_location=device)
     model = DilatedISRegressor(ModelConfig(**ckpt["model_config"])).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
@@ -131,25 +132,11 @@ def _f1_over_chroms(data: dict, prominence: float, tol_bp: int) -> tuple[float, 
 def evaluate_boundaries(run_dir: Path) -> dict:
     summary = json.loads((run_dir / "summary.json").read_text())
     cell = summary["data_config"]["cells"][0]
-    # Must match the exact window/variant this checkpoint was trained on. Reading
-    # these from summary.json (instead of assuming the old +/-250kb "unified"
-    # default) is what fixes the out-of-distribution-window bug: a checkpoint
-    # trained with variant="win1m", coarse_half_kb=700 was previously evaluated
-    # on variant="unified" (+/-250kb, 500 bins, no crop) data -- wrong H5, wrong
-    # shape content -- silently producing meaningless F1 numbers instead of
-    # crashing, because the model's global pooling makes it length-invariant.
+    # Reconstruct the exact window and HDF5 variant recorded by the training run.
     variant = summary["data_config"].get("variant", "unified")
     coarse_half_kb = int(summary["data_config"].get("coarse_half_kb", 250))
-    # Must ALSO match the exact chromosome split this checkpoint was trained
-    # with, for the identical reason. A run trained with --val-chroms/--test-
-    # chroms (e.g. the chr10/16/20 split) that gets evaluated with a bare
-    # DataConfig(cells=(cell,)) silently falls back to the split_id baked into
-    # the H5 at build time (chr11/16/22 for win1m) -- meaning part of what
-    # gets scored as "test" (chr11, chr22) is actually in THIS run's TRAIN set,
-    # a real train/test leak, not a cosmetic mismatch. Runs trained before the
-    # train.py fix that added this field to summary.json must have it
-    # retroactively patched (see e.g. the FINAL_* runs' "_retro_patched_note")
-    # rather than silently defaulting -- hence the hard failure below.
+    # Reconstruct the exact chromosome split as well; partial split metadata is
+    # invalid because it cannot identify the held-out evaluation partition.
     val_chroms = summary["data_config"].get("val_chroms")
     test_chroms = summary["data_config"].get("test_chroms")
     if (val_chroms is None) != (test_chroms is None):

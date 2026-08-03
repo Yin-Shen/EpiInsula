@@ -17,15 +17,22 @@ from epiinsula.merge import deep_merge, load_yaml
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=str(ROOT / "configs" / "base.yaml"))
-    parser.add_argument("--phase-config", default=None)
+    parser.add_argument(
+        "--phase-config",
+        required=True,
+        help="one configs/inputs_<cell>.yaml overlay; base.yaml is not a standalone build",
+    )
     args = parser.parse_args()
     cfg = load_config(args.config)
-    if args.phase_config:
-        cfg = deep_merge(cfg, load_yaml(args.phase_config))
-        cfg["_config_path"] = f"{Path(args.config).resolve()} + {Path(args.phase_config).resolve()}"
+    cfg = deep_merge(cfg, load_yaml(args.phase_config))
+    cfg["_config_path"] = f"{Path(args.config).name} + {Path(args.phase_config).name}"
     result = build_processed(cfg)
     stats = json.loads(result.stats_path.read_text(encoding="utf-8"))
-    print(json.dumps({"h5": str(result.h5_path), "n_samples": result.n_samples, "by_split": stats["by_split"]}, ensure_ascii=False, indent=2))
+    print(json.dumps({
+        "h5": result.h5_path.relative_to(ROOT).as_posix(),
+        "n_samples": result.n_samples,
+        "by_split": stats["by_split"],
+    }, ensure_ascii=False, indent=2))
     for row in stats["by_cell_chrom"]:
         print(
             f"{row['cell_line']}\t{row['chrom']}\t{row['split']}\t{row['n_valid']}\t{row['valid_rate']:.4f}\t"

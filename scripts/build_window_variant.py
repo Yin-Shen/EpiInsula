@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -28,14 +29,22 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--half-window-kb", type=int, required=True)
     ap.add_argument("--variant", required=True)
+    ap.add_argument("--cells", nargs="+", choices=CELLS, default=CELLS)
+    ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    if args.half_window_kb <= 0:
+        raise SystemExit("--half-window-kb must be positive")
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.variant) is None:
+        raise SystemExit("--variant must contain only letters, numbers, dot, underscore or hyphen")
     hw = args.half_window_kb * 1000
 
     base = str(ROOT / "configs/base.yaml")
-    for cell in CELLS:
+    for cell in args.cells:
         cfg = load_config(base)
-        unified = ROOT / f"configs/v8_singlecell/unified/v8_singlecell_unified_{cell}.yaml"
-        cfg = deep_merge(cfg, load_yaml(str(unified)))
+        phase_config = ROOT / f"configs/inputs_{cell}.yaml"
+        if not phase_config.is_file():
+            raise SystemExit(f"missing per-cell config: {phase_config}")
+        cfg = deep_merge(cfg, load_yaml(str(phase_config)))
         cfg["windows"]["coarse_half_window"] = hw
         p = cfg["paths"]
         p["joint_h5"] = f"data/processed/joint_v8_{cell}_{args.variant}.h5"
@@ -49,9 +58,16 @@ def main() -> int:
             f"coarse_step={cfg['windows']['coarse_step']} -> {p['joint_h5']}",
             flush=True,
         )
+        if args.dry_run:
+            continue
         res = build_processed(cfg)
-        print(f"[done] {cell}: {res.h5_path} n_samples={res.n_samples}", flush=True)
-    print(f"[ALL-DONE {args.variant}]", flush=True)
+        print(
+            f"[done] {cell}: {res.h5_path.relative_to(ROOT).as_posix()} "
+            f"n_samples={res.n_samples}",
+            flush=True,
+        )
+    status = "DRY-RUN" if args.dry_run else "ALL-DONE"
+    print(f"[{status} {args.variant}]", flush=True)
     return 0
 
 

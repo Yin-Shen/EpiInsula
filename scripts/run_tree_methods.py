@@ -1,4 +1,4 @@
-"""Same-input original-architecture reproduction arms for preciseTAD and pTADS.
+"""Task-adapted same-input controls inspired by preciseTAD and pTADS families.
 
 Both arms consume the EXACT same window features as the XGBoost baseline
 (scripts/baseline_features.py): 6-track +/-700 kb coarse input,
@@ -7,7 +7,7 @@ center_50kb_mean/center_200kb_mean per track), standardized by train mean/std.
 Same 5 clean outer folds, same held-out chromosomes, hyperparameters selected on
 the validation chromosome only.
 
-Architectures kept native to each method:
+Learner families used for these task-adapted controls:
   preciseTAD -> RandomForestRegressor (sklearn), adapted from its native random
                 forest to the insulation-score regression target.
   pTADS      -> Random Forest + LASSO, its two native learners blended by a
@@ -15,8 +15,8 @@ Architectures kept native to each method:
 
 Output per (fold, cell, arm), format identical to the neural arm so Fig3 can pool
 them uniformly:
-  results/CMP_precisetad_F{f}_{cell}_seed42/
-  results/CMP_ptads_F{f}_{cell}_seed42/
+  results/CMP_precisetad_F{f}_{cell}_seed<SEED>/
+  results/CMP_ptads_F{f}_{cell}_seed<SEED>/
 each with summary.json (test.per_cell_pearson) and test_predictions.npz
 (pred_std / y_std / y_raw / cell / chrom / pos).
 
@@ -31,7 +31,6 @@ import json
 import math
 from pathlib import Path
 import platform
-import shlex
 import sys
 import time
 
@@ -55,21 +54,18 @@ from baseline_features import (  # noqa: E402
     CHROM_NAME,
 )
 from epiinsula.data import DataConfig, EPI_NAMES, build_datasets  # noqa: E402
+from epiinsula.provenance import (  # noqa: E402
+    git_provenance,
+    portable_command,
+    portable_cwd,
+)
+from make_cv_manifest import CELLS, FOLDS  # noqa: E402
+from result_contract import validate_tabular_run  # noqa: E402
+from run_crossval import FREEZE, verify_freeze  # noqa: E402
 
-CELLS = ("h1hesc", "gm12878", "imr90", "k562")
 SEED = 42
 N_JOBS = 24
 TRAIN_CAP = 120_000  # subsample training only; predictions always on full split
-
-# The five clean outer folds (0-indexed chromosome ids; chr(i+1)); identical to
-# the neural arm (OOF_F*) and the XGBoost baseline (clean_outer_baselines).
-FOLDS = {
-    0: {"val": [13], "test": [0, 10, 14, 19, 20]},
-    1: {"val": [14], "test": [1, 8, 13, 18, 21]},
-    2: {"val": [15], "test": [2, 7, 9, 16]},
-    3: {"val": [12], "test": [3, 6, 11, 17]},
-    4: {"val": [16], "test": [4, 5, 12, 15]},
-}
 
 RF_GRID = [
     dict(n_estimators=400, max_depth=None, max_features="sqrt", min_samples_leaf=5),
@@ -130,8 +126,8 @@ def _json_safe(value):
 def _run_provenance(cell: str, fold: int) -> dict:
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
-        "command": shlex.join([sys.executable, *sys.argv]),
-        "cwd": str(Path.cwd().resolve()),
+        "command": portable_command([sys.executable, *sys.argv], ROOT),
+        "cwd": portable_cwd(ROOT),
         "python": platform.python_version(),
         "numpy": np.__version__,
         "scipy": scipy.__version__,
@@ -139,8 +135,8 @@ def _run_provenance(cell: str, fold: int) -> dict:
         "cell": cell,
         "fold": fold,
         "seed": SEED,
-        "git_commit": None,
-        "git_note": "workspace is not a git repository at run time",
+        "freeze_manifest_sha256": os.environ.get("EPIINSULA_FREEZE_SHA256"),
+        **git_provenance(ROOT),
     }
 
 
@@ -259,7 +255,7 @@ def _write_arm(arm, cell, fold, val_chroms, test_chroms, data, pred_std_te,
 
     summary = {
         "method": arm,
-        "method_family": "original_architecture_same_input",
+        "method_family": "task_adapted_same_input_control",
         "cells": [cell],
         "fold": fold,
         "seed": SEED,
@@ -306,9 +302,17 @@ def process_fold_cell(fold: int, cell: str, overwrite: bool):
     test_chroms = FOLDS[fold]["test"]
     precise_dir = ROOT / "results" / f"CMP_precisetad_F{fold}_{cell}_seed{SEED}"
     ptads_dir = ROOT / "results" / f"CMP_ptads_F{fold}_{cell}_seed{SEED}"
-    done = (precise_dir / "summary.json").exists() and (
-        ptads_dir / "summary.json"
-    ).exists()
+    precise_ok, precise_reason = validate_tabular_run(
+        precise_dir, root=ROOT, method="precisetad", fold=fold, cell=cell,
+        seed=SEED, split=FOLDS[fold],
+        freeze_digest=os.environ.get("EPIINSULA_FREEZE_SHA256"),
+    )
+    ptads_ok, ptads_reason = validate_tabular_run(
+        ptads_dir, root=ROOT, method="ptads", fold=fold, cell=cell,
+        seed=SEED, split=FOLDS[fold],
+        freeze_digest=os.environ.get("EPIINSULA_FREEZE_SHA256"),
+    )
+    done = precise_ok and ptads_ok
     if done and not overwrite:
         print(f"[skip] fold{fold} {cell} already complete", flush=True)
         pp = json.loads((precise_dir / "summary.json").read_text())["test"][
@@ -318,6 +322,12 @@ def process_fold_cell(fold: int, cell: str, overwrite: bool):
             "per_cell_pearson"
         ][cell]
         return {"precisetad": pp, "ptads": tp}
+    if (precise_dir.exists() or ptads_dir.exists()) and not overwrite:
+        print(
+            f"[recompute-invalid] fold{fold} {cell}: "
+            f"precisetad={precise_reason}; ptads={ptads_reason}",
+            flush=True,
+        )
 
     t0 = time.time()
     print(f"[load] fold{fold} {cell} building datasets ...", flush=True)
@@ -408,7 +418,11 @@ def process_fold_cell(fold: int, cell: str, overwrite: bool):
 
 def aggregate_and_report():
     """Pool per-cell OOF Pearson across the five folds for each arm."""
-    report = {"arms": {}, "per_fold": {}}
+    report = {
+        "seed": SEED,
+        "freeze_manifest_sha256": os.environ.get("EPIINSULA_FREEZE_SHA256"),
+        "arms": {},
+    }
     for arm in ("precisetad", "ptads"):
         report["arms"][arm] = {}
         for cell in CELLS:
@@ -418,12 +432,18 @@ def aggregate_and_report():
                 d = ROOT / "results" / f"CMP_{arm}_F{fold}_{cell}_seed{SEED}"
                 npz = d / "test_predictions.npz"
                 summ = d / "summary.json"
-                if not npz.exists() or not summ.exists():
-                    fold_vals[f"F{fold}"] = None
-                    continue
-                z = np.load(npz)
-                preds.append(np.asarray(z["pred_std"], np.float64))
-                ys.append(np.asarray(z["y_std"], np.float64))
+                valid, reason = validate_tabular_run(
+                    d, root=ROOT, method=arm, fold=fold, cell=cell, seed=SEED,
+                    split=FOLDS[fold],
+                    freeze_digest=os.environ.get("EPIINSULA_FREEZE_SHA256"),
+                )
+                if not valid:
+                    raise RuntimeError(
+                        f"cannot aggregate invalid {arm}/F{fold}/{cell}/seed{SEED}: {reason}"
+                    )
+                with np.load(npz, allow_pickle=False) as z:
+                    preds.append(np.asarray(z["pred_std"], np.float64))
+                    ys.append(np.asarray(z["y_std"], np.float64))
                 fold_vals[f"F{fold}"] = json.loads(summ.read_text())["test"][
                     "per_cell_pearson"
                 ][cell]
@@ -438,9 +458,25 @@ def aggregate_and_report():
                 ),
                 "per_fold_pearson": fold_vals,
             }
-    out = ROOT / "results/CMP_rf_arms_summary.json"
+    out = ROOT / f"results/CMP_rf_arms_summary_seed{SEED}.json"
     out.write_text(json.dumps(_json_safe(report), indent=2, allow_nan=False))
     return report, out
+
+
+def incomplete_outputs() -> list[str]:
+    missing = []
+    digest = os.environ.get("EPIINSULA_FREEZE_SHA256")
+    for arm in ("precisetad", "ptads"):
+        for fold in FOLDS:
+            for cell in CELLS:
+                out_dir = ROOT / "results" / f"CMP_{arm}_F{fold}_{cell}_seed{SEED}"
+                valid, reason = validate_tabular_run(
+                    out_dir, root=ROOT, method=arm, fold=fold, cell=cell,
+                    seed=SEED, split=FOLDS[fold], freeze_digest=digest,
+                )
+                if not valid:
+                    missing.append(f"{arm}/F{fold}/{cell}: {reason}")
+    return missing
 
 
 def main() -> int:
@@ -449,25 +485,55 @@ def main() -> int:
     # downstream _fit_rf_grid / _fit_lasso_grid / _write_arm all see the same
     # seed (random_state and CMP_*_seed{SEED} tag) for this run.
     global SEED
-    ap.add_argument("--folds", nargs="+", type=int, default=sorted(FOLDS))
+    ap.add_argument(
+        "--folds", nargs="+", type=int, choices=sorted(FOLDS), default=sorted(FOLDS)
+    )
     ap.add_argument("--cells", nargs="+", choices=list(CELLS), default=list(CELLS))
     ap.add_argument("--seed", type=int, default=SEED,
                     help="RF/LASSO random_state and output-tag seed (default 42); "
                          "pass 13/99 to build the 3-seed clean comparison.")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--report-only", action="store_true")
+    ap.add_argument("--freeze-manifest", type=Path, default=FREEZE)
     args = ap.parse_args()
     SEED = args.seed
+
+    freeze_path = (
+        args.freeze_manifest
+        if args.freeze_manifest.is_absolute()
+        else ROOT / args.freeze_manifest
+    )
+    freeze_digest = verify_freeze(freeze_path)
+    os.environ["EPIINSULA_FREEZE_SHA256"] = freeze_digest
+    os.environ["EPIINSULA_REQUIRE_FROZEN_SCALERS"] = "1"
 
     n_dirs = 0
     if not args.report_only:
         for fold in args.folds:
             for cell in args.cells:
+                verify_freeze(freeze_path, verify_input_hashes=False)
                 process_fold_cell(fold, cell, args.overwrite)
+                verify_freeze(freeze_path, verify_input_hashes=False)
                 n_dirs += 2
 
+    incomplete = incomplete_outputs()
+    if incomplete:
+        verify_freeze(freeze_path)
+        if args.report_only:
+            raise RuntimeError(
+                f"cannot report: {len(incomplete)} required outputs are missing or invalid; "
+                f"first: {incomplete[0]}"
+            )
+        print(
+            f"selected tasks complete; aggregate deferred until all 40 arm/fold/cell "
+            f"outputs validate ({len(incomplete)} pending)",
+            flush=True,
+        )
+        return 0
+
     report, out = aggregate_and_report()
-    print("\n==== OOF pooled test Pearson (seed42) ====", flush=True)
+    verify_freeze(freeze_path)
+    print(f"\n==== OOF pooled test Pearson (seed{SEED}) ====", flush=True)
     header = f"{'arm':11s} {'cell':9s} {'oof_pooled':>11s} {'mean_folds':>11s}"
     print(header, flush=True)
     for arm in ("precisetad", "ptads"):

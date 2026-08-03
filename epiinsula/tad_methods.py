@@ -1,16 +1,15 @@
-"""Same-input reimplementation of a published epigenome-to-boundary method.
+"""Task-adapted control inspired by the CT-TADB learner family.
 
 CT-TADB (Chen et al., npj Systems Biology and Applications 2026,
 10.1038/s41540-026-00734-y; code at github.com/Tong-Chen-ct/CT-TADB) predicts
 cell-type-specific TAD boundaries with a transformer over epigenomic signal
-embeddings.  It is reimplemented here so that it consumes the identical
+embeddings. This control instead consumes the identical
 (B, 6, 1400) window and predicts the same centre-bin insulation score as every
-other method in the comparison; the architecture follows the source, the input
-and target do not.  Because the original was written for a different target,
-this is a task-matched reimplementation and not a reproduction of the published
-method on its own task -- the manuscript states this where the comparison is
-reported.  The two remaining published methods, preciseTAD and pTADS, are tree
-and linear models and live in scripts/run_tree_methods.py.
+other method in the comparison. Selected CNN/Transformer components follow the
+published family, but the input, target, output head and training task differ
+materially. This is therefore neither a reproduction nor an estimate of the
+published method's performance on its original task. The preciseTAD- and
+pTADS-inspired controls live in scripts/run_tree_methods.py.
 """
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ from .deep_baselines import _make_head
 
 # ==========================================================================
 # CT-TADB family — hybrid CNN + Transformer with a broadcast epigenomic-feature
-# branch. Verified against the source (Tong-Chen-ct/CT-TADB, Model.py:
+# branch. Compared against the source (Tong-Chen-ct/CT-TADB, Model.py:
 # two_CNN_Transformer / transformer_block). Chen et al., npj Systems Biology and
 # Applications 2026, 10.1038/s41540-026-00734-y.
 # ==========================================================================
@@ -56,10 +55,10 @@ class CTTADBConfig:
 
 
 class _CTTADBTransformerBlock(nn.Module):
-    """Faithful to CT-TADB transformer_block: MHA(heads, key_dim=C, drop) -> Drop
+    """CT-TADB-inspired transformer block: MHA -> Drop
     -> LayerNorm(1e-6); FFN Dense(ff_dim, relu) -> Dense(C) -> Drop -> LayerNorm.
     NOTE: the source block has NO residual connections (attention and FFN outputs
-    are layer-normed directly), reproduced here for fidelity."""
+    are layer-normalized directly), retained here as a selected family feature."""
 
     def __init__(self, dim: int, num_heads: int, ff_dim: int, dropout: float) -> None:
         super().__init__()
@@ -87,7 +86,8 @@ class CTTADBStyle(nn.Module):
     + 12 histone/CTCF window-mean scalars (broadcast branch); native output =
     boundary sigmoid. Same-input adaptation (documented): our 6 tracks feed the
     CNN branch in place of DNA one-hot, and their per-window means feed the
-    broadcast branch; the output is re-headed to IS regression.
+    broadcast branch; the output is re-headed to IS regression. These
+    adaptations change the original task materially.
     """
 
     def __init__(self, config: CTTADBConfig | None = None) -> None:
@@ -131,5 +131,5 @@ class CTTADBStyle(nn.Module):
 
 
 TAD_METHOD_BASELINES: dict[str, tuple[type[nn.Module], type]] = {
-    "cttadb": (CTTADBStyle, CTTADBConfig),
+    "ct_tadb": (CTTADBStyle, CTTADBConfig),
 }
