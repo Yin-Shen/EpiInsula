@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Create the frozen clean full-autosome outer-fold training manifest.
+"""Create the fixed full-autosome outer-fold training manifest.
 
-This is a retrospective, outcome-unselected *full OOF* evaluation under the
-frozen reference CNN recipe.  It does not turn prior model development into a
-prospective blind study; that limitation remains explicit.  Unlike the legacy
-CV search, every autosome (including chr8) appears in exactly one outer test
-fold and each fold chooses a validation chromosome from its outer-training set.
+This is a retrospective, outcome-unselected full out-of-fold evaluation under
+the fixed EpiInsula recipe. It is not a prospective blind study. Every autosome,
+including chromosome 8, appears in exactly one outer test fold, and each fold
+uses a validation chromosome from its outer-training set.
 """
 from __future__ import annotations
 
@@ -44,7 +43,7 @@ GRCH38_AUTOSOME_BP = (
 # (~557-597 Mb/fold) without reading any model outcome. IDs are chr1..22 -> 0..21.
 FOLDS = {
     # Validation uses one unique mid-sized chr13-17 chromosome outside that
-    # fold's test set; the mapping is fixed here before clean outcomes exist.
+    # fold's test set; the mapping is fixed without reading model outcomes.
     0: {"test": (0, 10, 14, 19, 20), "val": (13,)},
     1: {"test": (1, 8, 13, 18, 21), "val": (14,)},
     2: {"test": (2, 7, 9, 16), "val": (15,)},

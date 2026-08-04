@@ -1,11 +1,10 @@
-"""Training for EpiInsula: pooled multi-cell DIRECT insulation-score regression.
+"""Train one EpiInsula model for one cell line.
 
-No consensus / deviation / leave-one-cell-out / extrusion. The model predicts the
-(per-cell standardized) insulation score from six epigenomic tracks; checkpoint
-selection uses the macro per-cell Pearson on the validation chromosome.
+The model predicts the standardised insulation score from six epigenomic tracks.
+Checkpoint selection uses Pearson correlation on the validation chromosome.
 
 Run:
-    python -m epiinsula.train --cells h1hesc gm12878 imr90 k562 --seed 42
+    python -m epiinsula.train --cells gm12878 --seed 42
 """
 from __future__ import annotations
 
@@ -371,9 +370,9 @@ def main() -> int:
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
-    parser.add_argument("--dropout", type=float, default=0.3)  # reference recipe (was 0.1)
+    parser.add_argument("--dropout", type=float, default=0.3)  # reference recipe
     parser.add_argument("--pearson-weight", type=float, default=0.3)
-    parser.add_argument("--width", type=int, default=128)  # reference recipe, 583,681 params (was 192)
+    parser.add_argument("--width", type=int, default=128)  # reference recipe, 583,681 parameters
     parser.add_argument("--n-blocks", type=int, default=8)
     parser.add_argument("--max-dilation", type=int, default=10**9,
                         help="cap the geometric dilation schedule at this value "
@@ -404,7 +403,7 @@ def main() -> int:
         choices=["h5_float32", "cache_float16"],
         default="h5_float32",
         help=(
-            "h5_float32 is required for formal clean runs; cache_float16 is "
+            "h5_float32 is required for new training runs; cache_float16 is "
             "reserved for historical checkpoint reproduction or diagnostics"
         ),
     )
@@ -421,7 +420,7 @@ def main() -> int:
                         help="custom test chromosome ids; train = autosomes minus val/test")
     parser.add_argument(
         "--drop-channel", nargs="*", default=[], choices=list(EPI_NAMES),
-        help="epigenomic track name(s) to EXCLUDE from the input (channel ablation, "
+        help="epigenomic track name(s) to exclude from the input (channel ablation, "
         "e.g. --drop-channel RAD21). May be repeated to drop more than one track "
         "(e.g. --drop-channel H3K4me1 H3K4me3 H3K27ac for a 'histones-out' run). "
         "Default: keep all six tracks.",
@@ -436,15 +435,14 @@ def main() -> int:
 
     if len(args.cells) != 1:
         raise SystemExit(
-            "EpiInsula is strictly per-cell: pass exactly one cell via --cells "
-            "(no cross-cell training or transfer)."
+            "EpiInsula fits one target cell at a time; pass exactly one cell via --cells."
         )
 
     if args.dilation_mode == "ones":
         dilations = (1,) * args.n_blocks
     else:
-        # geometric 1,2,4,...; optionally capped at --max-dilation for a per-scale
-        # (receptive-field) dose-response at strictly matched params and depth.
+        # Geometric 1,2,4,...; optionally capped for a receptive-field ablation
+        # while keeping width and depth fixed.
         dilations = tuple(min(2 ** i, args.max_dilation) for i in range(args.n_blocks))
     drop = set(args.drop_channel)
     epi_channels = tuple(i for i, name in enumerate(EPI_NAMES) if name not in drop)

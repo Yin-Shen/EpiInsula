@@ -4,8 +4,7 @@ These use only random tensors -- no HDF5, no GPU -- and verify:
   * each backbone matches the shared interface (B, 6, L) -> (B,) with finite output,
   * gradients flow (finite),
   * each is registered in backbones.BACKBONES so ``train_backbone.py`` resolves it,
-  * PARAM_COUNTS is honestly reported and in the target neighbourhood of the
-    reference CNN (583,681 params).
+  * PARAM_COUNTS matches fresh model instances.
 """
 from __future__ import annotations
 
@@ -63,8 +62,8 @@ def test_registered_in_backbones(name, cls, cfg_cls) -> None:
     assert name in DEEP_BASELINES
 
 
-def test_param_counts_reported_and_near_reference() -> None:
-    # honest count == freshly instantiated count
+def test_param_counts_match_and_mlp_near_reference() -> None:
+    # Stored counts must match freshly instantiated models.
     for name, cls, cfg_cls in _MODELS:
         fresh = cls(cfg_cls()).count_parameters()
         assert PARAM_COUNTS[name] == fresh, f"{name}: PARAM_COUNTS stale"
@@ -72,11 +71,9 @@ def test_param_counts_reported_and_near_reference() -> None:
     for name, count in PARAM_COUNTS.items():
         rel = 100.0 * (count - REFERENCE_CNN_PARAMS) / REFERENCE_CNN_PARAMS
         print(f"  {name:5s}: {count:>8,d}  ({rel:+.1f}% vs reference)")
-        # Every recurrent/convolutional/MLP control is tuned to within +/-10% of
-        # the reference budget.  SimpleCNN is exempt: it is an architecture control
-        # (a plain 3-layer CNN), deliberately not capacity matched -- see the header
-        # of epiinsula/deep_baselines.py.  Its parameter count is reported in
-        # the printout above and must be stated wherever SimpleCNN's score is shown.
+        # SimpleCNN is an architecture control and is not capacity matched. Its
+        # parameter count is reported wherever its score is shown. The MLP is
+        # required to remain within 10% of the EpiInsula parameter count.
         if name == "simplecnn":
             continue
         assert abs(rel) < 10.0, f"{name}: {count} params too far from reference budget"

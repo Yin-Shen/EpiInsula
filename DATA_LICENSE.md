@@ -17,5 +17,5 @@ licensed as software under MIT.
   https://data.4dnucleome.org/static-sections/621e8359-3885-40ce-965d-91894aa7b758/
 
 Users remain responsible for checking the current provider records and policies
-for their use. No manuscript contact-map data are redistributed by this
-repository.
+for their use. The contact maps listed in `DATA_DOWNLOAD.md` are not
+redistributed here.

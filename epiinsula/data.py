@@ -1,11 +1,9 @@
 """Pooled multi-cell data loading for EpiInsula.
 
 Reads the per-cell HDF5 files produced by ``scripts/build_dataset.py`` or
-``scripts/build_window_variant.py`` and exposes a leakage-controlled dataset for
-direct insulation-score
-regression. It deliberately uses none of the prior consensus/M0/deviation/LOCO
-machinery: each sample is simply (six epigenomic tracks in a local window) ->
-(insulation score at the window center).
+``scripts/build_window_variant.py`` and exposes a chromosome-partitioned dataset
+for direct insulation-score regression. Each sample contains six epigenomic
+tracks in a local window and the insulation score at its centre.
 
 HDF5 schema (per cell):
   X_coarse  (n, C, L) float32      # L=500 (`unified`) or 2000 (`win1m`) at 1 kb
@@ -44,18 +42,16 @@ INPUT_SCALER_METHOD = "h5_train_coarse_even_by_chrom_v1"
 
 
 def input_scaling_from_record(data_config_record: dict) -> str:
-    """Resolve checkpoint-era input scaling without rewriting history.
+    """Resolve the input-scaling mode stored with a checkpoint.
 
-    Runs created before split-aware input scaling did not record this field and
-    necessarily used the build-time HDF5 transform.  Treating a missing field as
-    the new safe default would make an old checkpoint appear clean and would
-    break checkpoint-to-prediction reproduction.
+    Records without this field used the build-time HDF5 transform. Applying the
+    current default to such a checkpoint would use the wrong preprocessing.
     """
     return str(data_config_record.get("input_scaling", "legacy_h5"))
 
 
 def input_source_from_record(data_config_record: dict) -> str:
-    """Historical Direct runs used float16 caches unless explicitly recorded."""
+    """Checkpoints without this field used the float16 cache."""
     return str(data_config_record.get("input_source", "cache_float16"))
 
 
@@ -64,23 +60,21 @@ class DataConfig:
     """Immutable configuration for dataset construction."""
 
     cells: tuple[str, ...] = CELLS
-    input_clip: float = 30.0          # generous clip applied AFTER arcsinh (rarely binds)
+    input_clip: float = 30.0          # generous clip applied after arcsinh (rarely binds)
     use_arcsinh: bool = True
     epi_channels: tuple[int, ...] = EPI_CHANNELS
     variant: str = "unified"          # rebuilt H5 variant, e.g. unified (+/-250 kb) or win1m (+/-1 Mb)
-    # `train_robust` is the scientifically safe default.  The HDF5 values are
-    # already in an older RobustScaler coordinate, so we fit a second affine
-    # RobustScaler on runtime TRAIN chromosomes only.  The affine composition
-    # exactly cancels the old scaler (up to cache float16 precision).  The
-    # explicit `legacy_h5` mode exists only to reproduce historical checkpoints.
+    # HDF5 values already have an affine RobustScaler transform. `train_robust`
+    # fits another scaler on training chromosomes; the composition cancels the
+    # earlier affine transform up to cache float16 precision. `legacy_h5`
+    # reconstructs checkpoints that used the stored HDF5 coordinates directly.
     input_scaling: str = "train_robust"
-    # Formal clean runs read float32 HDF5 values so the old affine scaler can be
-    # cancelled before any lossy quantization. Historical checkpoints used the
-    # float16 cache and must reconstruct with `cache_float16`.
+    # Reference runs read float32 HDF5 values before scaling. Checkpoints created
+    # from the float16 cache must be reconstructed with `cache_float16`.
     input_source: str = "h5_float32"
     input_scaler_max_values_per_channel: int = 2_000_000
     # Optional custom chromosome split (chrom_id ints; chr1..22 = 0..21, chrX = 22).
-    # When BOTH are set, train/val/test are derived from chrom_id (autosomes only,
+    # When both are set, train/val/test are derived from chrom_id (autosomes only,
     # chrX excluded) instead of the stored split_id. Used for chromosome CV / split search.
     val_chroms: tuple[int, ...] | None = None
     test_chroms: tuple[int, ...] | None = None
@@ -642,7 +636,7 @@ def load_cell_split(
 
 
 def fit_y_standardizer(config: DataConfig) -> YStandardizer:
-    """Fit a per-cell IS standardizer on the TRAIN split only (no val/test peeking)."""
+    """Fit a per-cell insulation-score standardiser on the training split."""
     mean: dict[str, float] = {}
     std: dict[str, float] = {}
     for cell in config.cells:
@@ -654,14 +648,10 @@ def fit_y_standardizer(config: DataConfig) -> YStandardizer:
 
 
 class ISWindowDataset(Dataset):
-    """Per-cell window dataset for DIRECT within-cell insulation-score regression.
+    """Window dataset for within-cell insulation-score regression.
 
-    The headline setup is strictly single-cell: one model per cell line, trained
-    and tested on the SAME cell with held-out chromosomes. There is no cross-cell
-    training and no transfer evaluation of any kind (no leave-one-cell-out, no
-    pooling-to-transfer, no train-cell x eval-cell matrix). The class accepts a
-    tuple of cells only for mechanical convenience; the project always passes a
-    single cell.
+    Reference training instantiates one cell line at a time. A tuple is accepted
+    for workflows that need to concatenate cell-specific datasets.
     """
 
     def __init__(

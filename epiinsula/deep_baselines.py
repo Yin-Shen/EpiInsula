@@ -1,13 +1,12 @@
 """Learned baselines evaluated alongside EpiInsula.
 
-Both consume the identical (B, 6, 1400) input and predict the centre-bin
-insulation score, so any difference in accuracy reflects the architecture and
-not the information available to it.
+Both receive the same (B, 6, 1400) input tensor and predict the centre-bin
+insulation score, supporting an architecture-focused comparison.
 
   MLP        flattened window through fully connected layers, no weight sharing
              along the genome and no locality prior.
   SimpleCNN  a shallow convolutional stack without dilation or residual
-             connections, isolating the contribution of those two components.
+             connections.
 """
 from __future__ import annotations
 
@@ -23,10 +22,7 @@ except Exception:  # pragma: no cover - environment fallback
     from torch.nn.utils import weight_norm as _weight_norm
 
 
-# --------------------------------------------------------------------------
-# Shared pooled MLP head: [center-position feature || mean-over-length] -> IS.
-# Matches DilatedISRegressor.head exactly (Linear -> GELU -> Dropout -> Linear).
-# --------------------------------------------------------------------------
+# Shared head: [centre-position feature || mean-over-length] -> insulation score.
 def _make_head(feature_width: int, head_hidden: int, dropout: float) -> nn.Sequential:
     return nn.Sequential(
         nn.Linear(2 * feature_width, head_hidden),
@@ -36,29 +32,7 @@ def _make_head(feature_width: int, head_hidden: int, dropout: float) -> nn.Seque
     )
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# --------------------------------------------------------------------------
-# Variant H: pooled MLP floor
-# --------------------------------------------------------------------------
+# Pooled multilayer perceptron.
 @dataclass(frozen=True)
 class MLPConfig:
     n_tracks: int = 6
@@ -79,8 +53,7 @@ class MLPConfig:
 class MLPBaseline(nn.Module):
     """Length-pool the window to a fixed vector, then a plain MLP -> IS.
 
-    No sequence-structure inductive bias beyond the fixed coarse pooling grid;
-    this is the deliberate deep "floor" for the architecture ablation.
+    The fixed coarse pooling grid is the only sequence-structure prior.
     """
 
     def __init__(self, config: MLPConfig | None = None) -> None:
@@ -109,13 +82,7 @@ class MLPBaseline(nn.Module):
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
 
-# --------------------------------------------------------------------------
-# --------------------------------------------------------------------------
-# Variant I: plain (vanilla) CNN baseline -- stacked non-dilated, non-residual
-# convolutions. Distinct from the dilated-residual reference (EpiInsula); the
-# "simple CNN" architecture baseline. Parameter count is NOT matched (natural
-# simple config), per the same-input architecture-comparison design.
-# --------------------------------------------------------------------------
+# Plain CNN with non-dilated, non-residual convolutions.
 @dataclass(frozen=True)
 class SimpleCNNConfig:
     n_tracks: int = 6
@@ -138,8 +105,7 @@ class SimpleCNNConfig:
 
 class SimpleCNNBaseline(nn.Module):
     """Plain stacked 1D convolutions (no dilation, no residual) -> [center || mean]
-    head. Vanilla-CNN architecture baseline, contrasting the dilated-residual
-    reference to isolate the contribution of the multi-scale dilated design.
+    head, for comparison with the dilated-residual architecture.
     """
 
     def __init__(self, config: SimpleCNNConfig | None = None) -> None:
@@ -172,9 +138,7 @@ class SimpleCNNBaseline(nn.Module):
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
 
-# --------------------------------------------------------------------------
-# Registration table + honestly-computed parameter counts.
-# --------------------------------------------------------------------------
+# Registration table and parameter counts.
 DEEP_BASELINES: dict[str, tuple[type[nn.Module], type]] = {
     "mlp": (MLPBaseline, MLPConfig),
     "simplecnn": (SimpleCNNBaseline, SimpleCNNConfig),
@@ -188,6 +152,5 @@ def _default_param_counts() -> dict[str, int]:
     return counts
 
 
-# ACTUAL parameter count of each baseline at its default config, computed by
-# instantiation at import time (not a hand-copied constant).
+# Parameter count at the default configuration, computed at import time.
 PARAM_COUNTS: dict[str, int] = _default_param_counts()

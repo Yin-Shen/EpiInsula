@@ -7,9 +7,8 @@ Crop is identical to train.py: win1m coarse is (n, 6, 2000) at 1 kb (+/-1000 kb)
 keep = 700*2 = 1400 center bins -> cols [300:1700]. arcsinh+clip is elementwise,
 so crop-then-transform equals transform-then-crop on the kept bins.
 
-Baseline definitions and hyperparameters are reused verbatim from
-epiinsula/baselines.py (featurize, CTCF columns, Ridge alpha grid,
-XGBoost params), so only the input window changes.
+Baseline definitions and hyperparameters come from `epiinsula/baselines.py`;
+only the input window changes.
 
 Output: ``results/baselines_win700/{cell}.json``.
 """

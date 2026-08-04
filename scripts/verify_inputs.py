@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic structural verification of the four rebuilt clean HDF5 files.
+"""Deterministic structural verification of the four rebuilt HDF5 files.
 
 Checks, per cell and across cells: schema/shape consistency, finiteness on valid
 rows, valid-mask rates, split<->chromosome correctness and disjointness (leakage),

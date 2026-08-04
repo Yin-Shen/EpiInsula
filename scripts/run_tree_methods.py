@@ -1,11 +1,8 @@
-"""Task-adapted same-input controls inspired by preciseTAD and pTADS families.
+"""Run comparators adapted from the preciseTAD and pTADS learner families.
 
-Both arms consume the EXACT same window features as the XGBoost baseline
-(scripts/baseline_features.py): 6-track +/-700 kb coarse input,
-train_robust scaling, the 36-dim featurize() summary (mean/max/std/center/
-center_50kb_mean/center_200kb_mean per track), standardized by train mean/std.
-Same 5 clean outer folds, same held-out chromosomes, hyperparameters selected on
-the validation chromosome only.
+Both models use the same six-track, ±700-kb window summaries as the XGBoost
+comparison. Features are standardised within each training fold, and
+hyperparameters are selected on its validation chromosome.
 
 Learner families used for these task-adapted controls:
   preciseTAD -> RandomForestRegressor (sklearn), adapted from its native random
@@ -13,15 +10,15 @@ Learner families used for these task-adapted controls:
   pTADS      -> Random Forest + LASSO, its two native learners blended by a
                 convex weight selected on the validation chromosome.
 
-Output per (fold, cell, arm), format identical to the neural arm so Fig3 can pool
-them uniformly:
+Output per fold, cell line and model uses the same prediction schema as the
+neural comparisons:
   results/CMP_precisetad_F{f}_{cell}_seed<SEED>/
   results/CMP_ptads_F{f}_{cell}_seed<SEED>/
 each with summary.json (test.per_cell_pearson) and test_predictions.npz
 (pred_std / y_std / y_raw / cell / chrom / pos).
 
-Training may be subsampled per fold to bound wall time (TRAIN_CAP); prediction is
-always on the FULL validation and test splits.
+Training may be subsampled per fold to bound wall time (`TRAIN_CAP`); prediction
+uses the complete validation and test splits.
 """
 from __future__ import annotations
 
@@ -490,8 +487,7 @@ def main() -> int:
     )
     ap.add_argument("--cells", nargs="+", choices=list(CELLS), default=list(CELLS))
     ap.add_argument("--seed", type=int, default=SEED,
-                    help="RF/LASSO random_state and output-tag seed (default 42); "
-                         "pass 13/99 to build the 3-seed clean comparison.")
+                    help="RF/LASSO random_state and output-tag seed (default 42)")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--freeze-manifest", type=Path, default=FREEZE)

@@ -21,26 +21,7 @@ from torch import Tensor, nn
 from .deep_baselines import _make_head
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# ==========================================================================
-# CT-TADB family — hybrid CNN + Transformer with a broadcast epigenomic-feature
-# branch. Compared against the source (Tong-Chen-ct/CT-TADB, Model.py:
-# two_CNN_Transformer / transformer_block). Chen et al., npj Systems Biology and
-# Applications 2026, 10.1038/s41540-026-00734-y.
-# ==========================================================================
+# CT-TADB-inspired CNN/Transformer with a broadcast epigenomic-feature branch.
 @dataclass(frozen=True)
 class CTTADBConfig:
     n_tracks: int = 6
@@ -57,8 +38,8 @@ class CTTADBConfig:
 class _CTTADBTransformerBlock(nn.Module):
     """CT-TADB-inspired transformer block: MHA -> Drop
     -> LayerNorm(1e-6); FFN Dense(ff_dim, relu) -> Dense(C) -> Drop -> LayerNorm.
-    NOTE: the source block has NO residual connections (attention and FFN outputs
-    are layer-normalized directly), retained here as a selected family feature."""
+    The source block has no residual connections; attention and FFN outputs are
+    layer-normalised directly. This feature is retained here."""
 
     def __init__(self, dim: int, num_heads: int, ff_dim: int, dropout: float) -> None:
         super().__init__()
@@ -124,11 +105,6 @@ class CTTADBStyle(nn.Module):
 
     def count_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
-
-
-
-
-
 
 TAD_METHOD_BASELINES: dict[str, tuple[type[nn.Module], type]] = {
     "ct_tadb": (CTTADBStyle, CTTADBConfig),

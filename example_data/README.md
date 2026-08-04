@@ -12,10 +12,9 @@ downloading and rebuilding the full dataset (~24–25 GB core download and
 | `pos` | (128,) | genomic start coordinate of each 10-kb target bin |
 | `tracks` | (6,) | track order: ATAC-seq, CTCF, H3K4me1, H3K4me3, H3K27ac, RAD21 |
 
-Channels are values in the build-time-scaled HDF5 coordinate, before runtime
-train-only standardization. The training pipeline applies a second train-only
-RobustScaler (which cancels the earlier affine coordinate), then arcsinh
-compression and clipping at ±30 (`epiinsula/data.py`).
+Channels use the build-time affine scaling stored in HDF5. The training pipeline
+then applies a train-only RobustScaler, arcsinh compression and clipping at ±30
+(`epiinsula/data.py`).
 
 The slice contains 128 consecutive 10-kb bins on GM12878 chromosome 1. Bin
 starts run from 110,940,000 through 112,210,000; the corresponding centers are

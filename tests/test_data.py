@@ -2,7 +2,7 @@
 
 These run against whichever per-cell HDF5 files already exist on disk and
 validate the shared schema and loader plumbing. They check shape, finiteness, the per-cell target
-standardizer, and — most importantly — that train/val/test chromosomes are
+standardizer and, most importantly, that train/val/test chromosomes are
 disjoint (the core leakage control).
 """
 from __future__ import annotations

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aggregate the frozen clean full-autosome OOF prediction matrix.
+"""Aggregate the fixed full-autosome out-of-fold prediction matrix.
 
 This script is intentionally outcome-blind until all 60 expected runs exist. It
 computes seedwise raw-insulation metrics, a separately labeled ensemble summary,
@@ -57,17 +57,17 @@ def load_run(cell: str, fold: int, seed: int) -> dict:
     required = [run / name for name in ("summary.json", "best.pt", "history.json", "test_predictions.npz")]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
-        raise FileNotFoundError(f"incomplete clean OOF run {run}: {missing}")
+        raise FileNotFoundError(f"incomplete OOF run {run}: {missing}")
     if expected_status(run, split, fold=fold, cell=cell, seed=seed) != "done":
         raise ValueError(f"run does not satisfy the frozen recipe/artifact contract: {run}")
     summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
     dc = summary["data_config"]
     if dc.get("input_scaling") != "train_robust" or dc.get("input_source") != "h5_float32":
-        raise ValueError(f"non-clean input mode in {run}: {dc}")
+        raise ValueError(f"unexpected input mode in {run}: {dc}")
     if dc.get("val_chroms") != list(split["val"]) or dc.get("test_chroms") != list(split["test"]):
         raise ValueError(f"split mismatch in {run}")
     if not summary.get("input_standardizer") or not summary.get("run_provenance"):
-        raise ValueError(f"missing clean provenance in {run}")
+        raise ValueError(f"missing run provenance in {run}")
     standardizer = summary["y_standardizer"]
     mean = float(standardizer["mean"][cell])
     std = float(standardizer["std"][cell])
@@ -171,12 +171,12 @@ def main() -> int:
     data = load_all()
     raw, seed_rows, chrom_rows = oof_raw_metrics(data)
     output = {
-        "design": "frozen 5-fold x 4-cell x 3-seed retrospective clean full-autosome OOF",
+        "design": "fixed 5-fold x 4-cell x 3-seed retrospective full-autosome OOF",
         "input_mode": "train_robust on h5_float32; fold-train chromosomes only",
         "primary_estimand": "seedwise performance; ensemble explicitly secondary",
         "raw_is": raw,
         "guardrails": [
-            "The model recipe was developed on this project before the clean OOF freeze; this is retrospective internal validation, not prospective blind validation.",
+            "The model recipe preceded this evaluation, so the results are retrospective internal validation rather than prospective blind validation.",
             "Seedwise results are primary; the three-model ensemble is reported separately.",
         ],
     }

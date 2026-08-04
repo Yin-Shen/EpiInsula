@@ -1,6 +1,6 @@
 """Direct epigenome -> insulation-score regression model.
 
-Architecture (clean Basenji/Akita-style 1D dilated residual CNN):
+Architecture (1D dilated residual CNN):
 
     coarse window (B, n_tracks, L)            # L bins of `coarse_bp` each, e.g. 500 x 1 kb = +/-250 kb
         -> stem conv (channels -> width)
@@ -8,10 +8,8 @@ Architecture (clean Basenji/Akita-style 1D dilated residual CNN):
         -> [center-bin feature  ||  global-mean context]
         -> MLP head -> scalar IS at the window center
 
-The model never receives a cell-identity label: cell specificity is carried
-only by the six cell-type-specific input tracks (C.Origami paradigm). With only
-four cell lines a free cell-ID embedding would degenerate into a lookup table,
-so it is deliberately omitted.
+The input does not include a cell-identity label; models are fitted separately
+for each cell line.
 """
 from __future__ import annotations
 
@@ -27,13 +25,13 @@ class ModelConfig:
     """Immutable configuration for :class:`DilatedISRegressor`."""
 
     n_tracks: int = 6
-    width: int = 128            # reference recipe (583,681 params); was 192 -- aligned to the paper
+    width: int = 128            # reference recipe (583,681 parameters)
     stem_kernel: int = 7
     block_kernel: int = 3
     dilations: tuple[int, ...] = (1, 2, 4, 8, 16, 32, 64, 128)
-    dropout: float = 0.3        # reference recipe; was 0.1 -- aligned to the paper
+    dropout: float = 0.3        # reference recipe
     head_hidden: int = 192
-    residual: bool = True       # False disables the residual add (backbone-ablation OFAT)
+    residual: bool = True       # False disables the residual add for ablation
 
     def __post_init__(self) -> None:
         if self.n_tracks <= 0:
