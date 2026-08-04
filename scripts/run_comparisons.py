@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run learned comparison models on the fixed chromosome folds.
 
-The CT-TADB-inspired, multilayer-perceptron and shallow-CNN models use the same
+The CT-TADB comparison model, multilayer perceptron and shallow CNN use the same
 cells, inputs, folds, loss and optimisation settings as EpiInsula. The
-preciseTAD- and pTADS-inspired models are handled by ``run_tree_methods.py``.
+preciseTAD and pTADS comparison models are handled by ``run_tree_methods.py``.
 Plans are printed by default; ``--execute`` starts training. Completed runs are
 reused only after their checkpoint, configuration, input binding and held-out
 predictions validate.
