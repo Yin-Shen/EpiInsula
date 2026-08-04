@@ -1,63 +1,16 @@
 #!/usr/bin/env python3
-"""Clean comparison-architecture training queue (dry-run by default).
+"""Run learned comparison models on the fixed chromosome folds.
 
-Trains a task-adapted CT-TADB-inspired control plus MLP and shallow-CNN
-baselines over the same clean cross-validation folds, cells, input scaling,
-window, loss and optimizer used for the reference CNN. preciseTAD- and
-pTADS-inspired tree controls are handled by scripts/run_tree_methods.py.
+The CT-TADB-inspired, multilayer-perceptron and shallow-CNN models use the same
+cells, inputs, folds, loss and optimisation settings as EpiInsula. The
+preciseTAD- and pTADS-inspired models are handled by ``run_tree_methods.py``.
+Plans are printed by default; ``--execute`` starts training. Completed runs are
+reused only after their checkpoint, configuration, input binding and held-out
+predictions validate.
 
-WHY THIS SCRIPT EXISTS
-----------------------
-The reference CNN clean evidence is 5 folds x 4 cells x 3 seeds of
-``epiinsula.train`` (tags ``OOF_F{fold}_{cell}_seed{seed}``). To
-compare a published architecture fairly we must reuse:
+Usage::
 
-* the SAME fold split (val / test chromosomes per fold),
-* the SAME cells,
-* the SAME input scaling (``train_robust``), window (``+/-700 kb``, win1m
-  variant cropped to 1400 bins) and 6 epigenomic tracks,
-* the SAME loss (Huber + 0.3*(1 - batch Pearson)), optimizer, batch size,
-  epochs and early-stopping patience,
-
-and only swap the model backbone. ``scripts/train_backbone.py``
-does exactly that: it reuses ``train.py``'s loop / loss / evaluation verbatim
-and only replaces the instantiated model, selected by ``--backbone``.
-
-FOLD DEFINITIONS
-----------------
-Imported directly from ``make_cv_manifest`` so
-this queue can never drift from the frozen cross-validation split. The
-integer chromosome indices are 0-based autosome indices (index i -> chr(i+1)),
-matching ``train_backbone.py``'s ``--val-chroms/--test-chroms`` convention
-(e.g. index 7 -> chr8, index 9 -> chr10). chrX / chrY are excluded by the data
-pipeline in custom-split mode.
-
-WHAT IT DOES / DOES NOT DO
---------------------------
-* Prints (``--dry-run``, the default) or runs (``--execute``) one
-  ``train_backbone.py`` invocation per (backbone, fold, cell) at ``--seed``.
-* Resumable: a tuple is skipped only after its checkpoint, configuration,
-  frozen-data binding and full held-out prediction identity all validate.
-* Does NOT touch or overwrite any ``OOF_*`` reference-CNN run or frozen input
-  manifest. It
-  writes only to new ``results/{TAG_PREFIX}_{bb}_F{fold}_{cell}_seed{seed}``
-  directories and per-run logs under ``logs/clean_comparison/``.
-* Does NOT start a GPU job on import. Running the training requires the
-  explicit ``--execute`` flag (default is a dry-run that only prints the plan
-  and the run/time estimate).
-
-BACKBONE REGISTRY
------------------
-All requested arms are exposed through ``backbones.BACKBONES``; the queue validates every requested
-backbone against that live registry and reports any unknown arm as
-SKIPPED-UNIMPLEMENTED rather than silently dropping it.
-
-Usage
------
-    # dry run: print the plan + estimate, start nothing (default)
     python3 scripts/run_comparisons.py
-
-    # actually train (single GPU, serial), skipping finished tuples
     python3 scripts/run_comparisons.py --seed 42 --execute
 """
 from __future__ import annotations
@@ -74,28 +27,18 @@ from pathlib import Path
 ROOT = Path(os.environ.get("EPIINSULA_ROOT", Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(ROOT))
 
-# Frozen clean OOF fold split + cell set -- single source of truth so this
-# queue can never diverge from the reference-CNN clean evidence.
-
+# Fixed out-of-fold split and cell set.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_cv_manifest import CELLS, FOLDS  # noqa: E402
 from result_contract import validate_learned_run  # noqa: E402
 from run_crossval import FREEZE, verify_freeze  # noqa: E402
-# Live backbone registry -- to validate which requested arms are implemented.
+# Validate requested models against the registered implementations.
 from epiinsula.backbones import BACKBONES  # noqa: E402
 
-# Comparison arms trained here share the identical (B, 6, 1400) input and
-# training/evaluation contract: a task-adapted CT-TADB-inspired control
-# (ct_tadb), a multilayer perceptron (mlp) and a shallow non-dilated,
-# non-residual CNN (simplecnn). The remaining method-inspired
-# methods, preciseTAD and pTADS, are tree and linear models and are produced by
-# scripts/run_tree_methods.py; Ridge and XGBoost by scripts/run_classical_ml.py.
-# These are the learned same-input comparison arms.
+# Learned models with the common (batch, 6, 1400) input.
 REQUESTED_BACKBONES = ("ct_tadb", "mlp", "simplecnn")
 
-# Per-arm training dropout. All retained arms use 0.3 (matches the reference CNN
-# and the task-adapted control defaults). Any arm absent here falls back
-# to 0.3.
+# Per-model dropout; unlisted models use 0.3.
 DROPOUT_BY_BACKBONE = {
     "ct_tadb": 0.3,
     "mlp": 0.3,
@@ -110,9 +53,9 @@ EST_MIN_BY_BACKBONE = {
     "simplecnn": 5.0,
 }
 
-TAG_PREFIX = "CMP"  # internal run-dir tag prefix only; never a manuscript label.
+TAG_PREFIX = "CMP"  # run-directory prefix
 
-# Fixed protocol shared with the reference CNN clean OOF runs.
+# Protocol shared with the EpiInsula runs.
 PROTOCOL = dict(
     variant="win1m",
     coarse_half_kb=700,
@@ -192,8 +135,7 @@ def completed_status(
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seed", type=int, default=42,
-                   help="single seed for the comparison sweep (default 42, "
-                        "matching the reference CNN seed42 clean OOF arm)")
+                   help="single seed for the comparison sweep (default 42)")
     p.add_argument("--execute", action="store_true",
                    help="actually launch training serially (default: dry-run plan only)")
     p.add_argument("--freeze-manifest", type=Path, default=FREEZE)
@@ -213,7 +155,7 @@ def main() -> int:
     implemented, missing = resolve_backbones()
 
     print("=" * 74)
-    print("CLEAN COMPARISON-ARCHITECTURE QUEUE (prepared)")
+    print("COMPARISON MODEL QUEUE")
     print("=" * 74)
     print(f"requested arms : {', '.join(REQUESTED_BACKBONES)}")
     print(f"implemented    : {', '.join(implemented) if implemented else '(none)'}")
@@ -222,7 +164,7 @@ def main() -> int:
             print(f"  SKIPPED-UNIMPLEMENTED: '{bb}' is not in backbones.BACKBONES; "
                   f"add it to epiinsula/tad_methods.py before it can run")
     print(f"cells          : {', '.join(CELLS)}")
-    print(f"folds          : {sorted(FOLDS)} (val/test per fold, same as clean OOF)")
+    print(f"folds          : {sorted(FOLDS)} (fixed validation/test split)")
     for fold in sorted(FOLDS):
         s = FOLDS[fold]
         print(f"    F{fold}: val={list(s['val'])} test={list(s['test'])}")
@@ -301,7 +243,7 @@ def main() -> int:
             )
             return 1
     verify_freeze(freeze_path)
-    print(f"[clean-comparison] DONE {datetime.now(timezone.utc).isoformat()}")
+    print(f"[comparison] DONE {datetime.now(timezone.utc).isoformat()}")
     return 0
 
 

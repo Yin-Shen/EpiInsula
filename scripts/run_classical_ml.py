@@ -1,36 +1,17 @@
 #!/usr/bin/env python3
-"""Multi-seed classical-ML baselines for the five-fold outer-CV comparison.
+"""Run Ridge and XGBoost comparisons on the five outer chromosome folds.
 
-WHY THIS EXISTS
----------------
-B0 is a constant predictor, B1 and B2 are Ridge models, and B3 is XGBoost.
-Ridge is deterministic; XGBoost is evaluated for every requested seed.
+Both methods use the same 36 predefined features and per-fold standardisation.
+XGBoost is fitted once per requested seed, while Ridge is deterministic.
+Predictions from the five held-out folds are pooled for each cell line and seed.
+Commands are planned by default; ``--execute`` starts fitting. Results are
+written under ``results/classical_ml/``.
 
-WHAT IT DOES
-------------
-* Rebuilds feature matrices by reusing the public baseline primitives
-  (``build_datasets`` on the same ``train_robust`` / ``h5_float32`` / ``win1m`` config, the same
-  ``_featurize_pretransformed`` 36-dim features, the same per-matrix
-  standardisation). Each (fold, cell) is loaded ONCE and XGBoost is trained
-  once per seed on the shared DMatrix -- so the features are identical across
-  seeds by construction.
-* Keeps all XGBoost hyperparameters fixed while changing only ``seed``.
-* Pools the 5 folds' held-out test predictions per (cell, seed) into the same
-  out-of-fold (OOF) estimand as the deep model, then reports per-seed pooled
-  Pearson and the requested-seed mean +/- std.
-* Optional audit gate: when ``--audit-dir`` points to an independently retained
-  seed-42 result tree, Ridge values must match exactly and XGBoost within a small
-  tolerance. Without that external tree the audit is recorded as ``not_run``.
+Usage::
 
-It writes artifacts only under ``results/classical_ml/``.
-
-Usage
------
-    python3 scripts/run_classical_ml.py                         # plan only
+    python3 scripts/run_classical_ml.py
     python3 scripts/run_classical_ml.py --execute --workers 2
-    python3 scripts/run_classical_ml.py --aggregate             # after runs
-    python3 scripts/run_classical_ml.py --aggregate \
-        --audit-dir /path/to/reference_baselines                 # optional
+    python3 scripts/run_classical_ml.py --aggregate
 """
 from __future__ import annotations
 
@@ -69,8 +50,7 @@ from sklearn.linear_model import Ridge  # noqa: E402
 OUT_DIR = ROOT / "results/classical_ml"
 _print_lock = threading.Lock()
 
-# XGBoost hyperparameters copied VERBATIM from
-# scripts/baseline_features.py:run_cell (only ``seed`` varies).
+# XGBoost hyperparameters match `baseline_features.py`; only the seed varies.
 XGB_PARAMS_BASE = {
     "max_depth": 6,
     "eta": 0.1,
@@ -152,8 +132,7 @@ def _fold_cell_status(fold: int, cell: str, seeds) -> tuple[bool, str]:
 
 
 def _build_features(cell: str, val_chroms, test_chroms):
-    """Rebuild the exact (Xtr,Xva,Xte,ytr,yva,yte,chrom_te) used by the frozen
-    builder. Mirrors baseline_features.run_cell lines 190-236 verbatim."""
+    """Build the fold-specific feature and target arrays."""
     config = DataConfig(
         cells=(cell,),
         variant="win1m",

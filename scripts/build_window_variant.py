@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Rebuild the four per-cell HDF5 with an arbitrary coarse half-window (a 'variant').
 
-Reuses the audited corrected unified configs; overrides only the coarse window and
-the output paths (-> *_<variant>.*). Used to build larger-window substrates for the
+Reuses the unified configs and overrides only the coarse window and output paths
+(-> *_<variant>.*). Used to build larger-window substrates for the
 window-size sweep (e.g. --half-window-kb 1000 --variant win1m => +/-1Mb).
 Larger half-windows drop more loci near chromosome ends (build validity rule).
 """

@@ -1,9 +1,7 @@
-"""Shallow per-cell baselines for EpiInsula.
+"""Shallow per-cell comparison models for EpiInsula.
 
-Honest "must-beat" baselines so the deep model's Pearson is read as a gain over
-simple methods, not an isolated number. Strictly within-cell (no transfer):
-features are windowed summaries of the six epigenomic tracks; targets are the
-cell's own insulation score.
+Features are windowed summaries of the six epigenomic tracks, and targets are
+the cell line's own insulation scores.
 
   B0  constant (train-mean)            -> quantifies target variance / null floor
   B1  Ridge on CTCF-only features      -> how far the CTCF track alone goes

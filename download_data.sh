@@ -2,7 +2,7 @@
 # EpiInsula raw-data download
 # Fetches the six model-input tracks and target bigWig for each cell line from
 # ENCODE and the 4D Nucleome Data Portal, plus the hg38 FASTA. Hi-C/Micro-C
-# matrices and legacy ablation tracks are not downloaded.
+# matrices are not downloaded.
 #
 # Usage:
 #   bash download_data.sh             # download into data/raw/
@@ -88,8 +88,7 @@ fetch() {
 }
 
 ENC()  { echo "https://www.encodeproject.org/files/$1/@@download/$1.bigWig"; }
-# 4DN: the /@@download/ path returns 403 here; resolve the public AWS Open Data
-# S3 mirror (open_data_url) from the file metadata API instead (retries for robustness).
+# Resolve each 4DN public open_data_url from the file metadata API.
 FDN()  {
     local acc="$1" url=""
     local _
@@ -204,7 +203,7 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
         echo "File-presence check failed: ${MISSING_COUNT} expected file(s) are missing or empty."
         exit 1
     fi
-    echo "File-presence check passed. This does not validate portal checksums or accession identity."
+    echo "File-presence check passed; provider checksums were not tested."
 else
     echo "Download step complete. Next, run python3 scripts/check_data.py with each per-cell phase config."
 fi

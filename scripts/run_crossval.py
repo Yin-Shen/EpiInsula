@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resumable single-GPU runner for the frozen clean outer-CV manifest."""
+"""Resumable single-GPU runner for the fixed outer-CV manifest."""
 from __future__ import annotations
 
 import argparse
