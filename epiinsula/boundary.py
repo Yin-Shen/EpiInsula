@@ -1,4 +1,4 @@
-"""Boundary-detection F1 for EpiInsula (per-cell, no transfer).
+"""Run-level boundary diagnostic for EpiInsula (per-cell, no transfer).
 
 Insulation boundaries are local minima of the insulation-score track. We call
 boundaries on the true and the predicted IS track, match them within a genomic
@@ -6,6 +6,12 @@ tolerance, and report precision/recall/F1. The detection prominence is selected
 on the validation chromosome or chromosomes recorded for the run and applied
 once to its test chromosomes; the resulting boundary density is reported so the
 threshold cannot silently inflate F1.
+
+This diagnostic uses minima of the measured insulation profile as its reference.
+It is distinct from the manuscript Figure 3B and Supplementary Table S4 analysis,
+which compares pooled out-of-fold predictions with released 4DN boundary BED calls
+and selects prominence retrospectively on the same pooled held-out series. The
+manuscript therefore reports that separate quantity as a descriptive upper bound.
 
 Predictions are recomputed from the saved checkpoint, so this works for any run
 regardless of which prediction arrays train.py stored.
@@ -164,7 +170,14 @@ def evaluate_boundaries(run_dir: Path) -> dict:
         if f1 > best_f1:
             best_f1, best_p = f1, prom
 
-    out = {"cell": cell, "selected_prominence": best_p, "val_f1": best_f1, "test": {}}
+    out = {
+        "cell": cell,
+        "estimand": "validation-selected, test-scored run-level diagnostic",
+        "reference_boundaries": "local minima of the measured insulation profile",
+        "selected_prominence": best_p,
+        "val_f1": best_f1,
+        "test": {},
+    }
     for tol_bins in (1, 2):
         prec, rec, f1, n_true, n_pred = _f1_over_chroms(test, best_p, tol_bins * BIN_BP)
         out["test"][f"tol_{tol_bins * 10}kb"] = {

@@ -115,6 +115,20 @@ python scripts/run_classical_ml.py --execute --workers 2
 requires the flags shown above. Completed outputs are reused only after their
 recipe, model state, target rows and coordinates validate.
 
+## Boundary evaluation
+
+`python -m epiinsula.boundary RUN_DIR` is a run-level diagnostic. It selects
+local-minimum prominence on the run's validation chromosome and applies that
+threshold to its test chromosomes. Its reference calls are minima of the
+measured insulation profile.
+
+This command does not reproduce Figure 3B or Supplementary Table S4. Those
+analyses use released 4DN Strong and Weak boundary calls, pool the five held-out
+folds, and select prominence on the same pooled held-out series that is scored.
+The manuscript labels that result a descriptive heldout-selected upper bound.
+Its exact generator, full prominence grid and chromosome-separated sensitivity
+results are supplied with the article's Source Data and Code archive.
+
 ## Reproducibility
 
 Raw downloads, processed HDF5 files, checkpoints and out-of-fold predictions

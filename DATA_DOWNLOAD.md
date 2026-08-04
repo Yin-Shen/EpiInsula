@@ -178,6 +178,18 @@ The GM12878 Micro-C map (GEO **GSE225201**, hg38, 1 kb) provides a
 higher-resolution browser view. It assays the same cell type and is not an
 independent validation dataset.
 
+### Reference boundary calls used in Figure 3B and Supplementary Table S4
+
+The manuscript boundary comparison uses the released 4DN 5-kb BED calls below,
+retaining both Strong and Weak calls. These files are not model inputs.
+
+| Cell line | Accession | Provider record | Suggested path |
+|---|---|---|---|
+| H1-hESC | 4DNFIEKE967M | https://data.4dnucleome.org/files-processed/4DNFIEKE967M/ | `data/raw/boundaries_4dn/4DNFIEKE967M.bed.gz` |
+| GM12878 | 4DNFII786ZNB | https://data.4dnucleome.org/files-processed/4DNFII786ZNB/ | `data/raw/boundaries_4dn/4DNFII786ZNB.bed.gz` |
+| IMR-90 | 4DNFIMNT2VYL | https://data.4dnucleome.org/files-processed/4DNFIMNT2VYL/ | `data/raw/boundaries_4dn/4DNFIMNT2VYL.bed.gz` |
+| K562 | 4DNFI4EFYN3Q | https://data.4dnucleome.org/files-processed/4DNFI4EFYN3Q/ | `data/raw/boundaries_4dn/4DNFI4EFYN3Q.bed.gz` |
+
 ---
 
 ## 5. Verification
