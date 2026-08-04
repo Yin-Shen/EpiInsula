@@ -3,8 +3,9 @@
 Insulation boundaries are local minima of the insulation-score track. We call
 boundaries on the true and the predicted IS track, match them within a genomic
 tolerance, and report precision/recall/F1. The detection prominence is selected
-on validation (chr8) and applied once to the test chromosomes; the resulting
-boundary density is reported so the threshold cannot silently inflate F1.
+on the validation chromosome or chromosomes recorded for the run and applied
+once to its test chromosomes; the resulting boundary density is reported so the
+threshold cannot silently inflate F1.
 
 Predictions are recomputed from the saved checkpoint, so this works for any run
 regardless of which prediction arrays train.py stored.
