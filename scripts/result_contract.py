@@ -209,7 +209,7 @@ def validate_tabular_run(
     split: dict[str, tuple[int, ...]],
     freeze_digest: str | None,
 ) -> tuple[bool, str]:
-    """Validate a task-adapted tree/linear comparison output."""
+    """Validate a tree or linear comparison output."""
     try:
         summary = _load_json(out_dir / "summary.json")
         _require(summary.get("method") == method, "method mismatch")

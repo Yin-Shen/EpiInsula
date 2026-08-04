@@ -97,8 +97,8 @@ python -m epiinsula.train --cells gm12878 --seed 42 --variant win1m \
 ## Comparison controls
 
 All controls use the same six tracks, ±700-kb window, chromosome folds, seeds,
-target and held-out loci. The CT-TADB-, preciseTAD- and pTADS-inspired controls
-are task-adapted implementations rather than reproductions of the published
+target and held-out loci. The comparison models based on CT-TADB, preciseTAD
+and pTADS are regression implementations, not reproductions of the published
 methods.
 
 ```bash
