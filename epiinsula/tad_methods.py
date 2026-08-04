@@ -1,4 +1,4 @@
-"""Task-adapted control inspired by the CT-TADB learner family.
+"""Regression implementation based on CT-TADB model components.
 
 CT-TADB (Chen et al., npj Systems Biology and Applications 2026,
 10.1038/s41540-026-00734-y; code at github.com/Tong-Chen-ct/CT-TADB) predicts
@@ -6,10 +6,10 @@ cell-type-specific TAD boundaries with a transformer over epigenomic signal
 embeddings. This control instead consumes the identical
 (B, 6, 1400) window and predicts the same centre-bin insulation score as every
 other method in the comparison. Selected CNN/Transformer components follow the
-published family, but the input, target, output head and training task differ
+published design, but the input, target, output head and training task differ
 materially. This is therefore neither a reproduction nor an estimate of the
-published method's performance on its original task. The preciseTAD- and
-pTADS-inspired controls live in scripts/run_tree_methods.py.
+published method's performance on its original task. The preciseTAD and pTADS
+implementations live in scripts/run_tree_methods.py.
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class _CTTADBTransformerBlock(nn.Module):
 
 
 class CTTADBStyle(nn.Module):
-    """CT-TADB (npj Syst Biol Appl 2026) model family: a Conv1D branch + a
+    """CT-TADB (npj Syst Biol Appl 2026) design: a Conv1D branch + a
     broadcast epigenomic-feature branch, concatenated along the sequence axis,
     then a learned positional embedding, a residual-free Transformer block,
     Flatten and a Dense output. Native input = one-hot DNA sequence (CNN branch)

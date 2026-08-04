@@ -1,10 +1,10 @@
-"""Run comparators adapted from the preciseTAD and pTADS learner families.
+"""Run regression implementations based on preciseTAD and pTADS.
 
 Both models use the same six-track, ±700-kb window summaries as the XGBoost
 comparison. Features are standardised within each training fold, and
 hyperparameters are selected on its validation chromosome.
 
-Learner families used for these task-adapted controls:
+Implementations:
   preciseTAD -> RandomForestRegressor (sklearn), adapted from its native random
                 forest to the insulation-score regression target.
   pTADS      -> Random Forest + LASSO, its two native learners blended by a

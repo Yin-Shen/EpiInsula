@@ -2,8 +2,8 @@
 
 Every registered model accepts ``(batch, 6, length)`` epigenomic tensors and
 returns one centre-bin insulation-score prediction per sample. The registry
-contains two generic learned controls (MLP and shallow non-dilated CNN) and one
-task-adapted CT-TADB-inspired control. The reference dilated residual CNN is
+contains two general learned controls (MLP and shallow non-dilated CNN) and one
+regression control based on CT-TADB. The reference dilated residual CNN is
 instantiated directly by :mod:`epiinsula.model` rather than registered here.
 """
 from __future__ import annotations
