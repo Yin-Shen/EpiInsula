@@ -21,7 +21,7 @@ from torch import Tensor, nn
 from .deep_baselines import _make_head
 
 
-# CT-TADB-inspired CNN/Transformer with a broadcast epigenomic-feature branch.
+# CNN/Transformer comparison model based on CT-TADB components.
 @dataclass(frozen=True)
 class CTTADBConfig:
     n_tracks: int = 6
@@ -36,7 +36,7 @@ class CTTADBConfig:
 
 
 class _CTTADBTransformerBlock(nn.Module):
-    """CT-TADB-inspired transformer block: MHA -> Drop
+    """Transformer block used in the CT-TADB comparison model: MHA -> Drop
     -> LayerNorm(1e-6); FFN Dense(ff_dim, relu) -> Dense(C) -> Drop -> LayerNorm.
     The source block has no residual connections; attention and FFN outputs are
     layer-normalised directly. This feature is retained here."""

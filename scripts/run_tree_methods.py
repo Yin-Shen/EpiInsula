@@ -7,7 +7,7 @@ hyperparameters are selected on its validation chromosome.
 Implementations:
   preciseTAD -> RandomForestRegressor (sklearn), adapted from its native random
                 forest to the insulation-score regression target.
-  pTADS      -> Random Forest + LASSO, its two native learners blended by a
+  pTADS      -> Random Forest + LASSO, with the two component models blended by a
                 convex weight selected on the validation chromosome.
 
 Output per fold, cell line and model uses the same prediction schema as the
@@ -252,7 +252,7 @@ def _write_arm(arm, cell, fold, val_chroms, test_chroms, data, pred_std_te,
 
     summary = {
         "method": arm,
-        "method_family": "task_adapted_same_input_control",
+        "method_family": "same_input_regression_comparison",
         "cells": [cell],
         "fold": fold,
         "seed": SEED,
@@ -340,7 +340,7 @@ def process_fold_cell(fold: int, cell: str, overwrite: bool):
     Xtr_fit = data["Xtr"] if sub is None else data["Xtr"][sub]
     ytr_fit = data["ytr"] if sub is None else data["ytr"][sub]
 
-    # ---- shared RandomForest (native learner of both methods) ----
+    # ---- RandomForest used by both methods ----
     t_rf = time.time()
     rf_best, rf_trials = _fit_rf_grid(Xtr_fit, ytr_fit, data["Xva"], data["yva"])
     rf_va = rf_best["model"].predict(data["Xva"])
@@ -351,7 +351,7 @@ def process_fold_cell(fold: int, cell: str, overwrite: bool):
         flush=True,
     )
 
-    # ---- LASSO (second native learner of pTADS) ----
+    # ---- LASSO component of pTADS ----
     t_la = time.time()
     lasso_best, lasso_trials = _fit_lasso_grid(
         Xtr_fit, ytr_fit, data["Xva"], data["yva"]
