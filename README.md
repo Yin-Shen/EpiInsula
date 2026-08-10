@@ -126,8 +126,6 @@ This command does not reproduce Figure 3B or Supplementary Table S4. Those
 analyses use released 4DN Strong and Weak boundary calls, pool the five held-out
 folds, and select prominence on the same pooled held-out series that is scored.
 The manuscript labels that result a descriptive heldout-selected upper bound.
-Its exact generator, full prominence grid and chromosome-separated sensitivity
-results are supplied with the article's Source Data and Code archive.
 
 ## Reproducibility
 
